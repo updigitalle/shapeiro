@@ -18,6 +18,7 @@ import { useSession } from '../session-provider';
 import { BusinessHome } from './business-home';
 import { CoachHome } from './coach-home';
 import { DeskHome } from './desk-home';
+import { SetupChecklist } from './setup-checklist';
 
 const copy = ptBR.ops.home;
 const academy = ptBR.ops.academy;
@@ -47,6 +48,8 @@ export function HomeView() {
   const noticeLoader = useCallback((s?: AbortSignal) => homeApi.billingNotice(s), []);
   const billing = useApiResource(noticeLoader, [refreshTick], user?.role.code === 'OWNER');
   const overdue = billing.data?.overdue;
+  const setupLoader = useCallback((s?: AbortSignal) => homeApi.setup(s), []);
+  const setup = useApiResource(setupLoader, [refreshTick], user?.role.code === 'OWNER');
 
   const tz = home.data?.timezone ?? user?.organization.timezone ?? 'America/Sao_Paulo';
   const first = (user?.displayName || user?.fullName || '').split(/\s+/)[0] ?? '';
@@ -79,6 +82,7 @@ export function HomeView() {
           {fillTemplate(ptBR.platform.ownerNotice, { price: money(overdue.amountCents), date: day(overdue.dueDate) })}
         </p>
       )}
+      {setup.data && <SetupChecklist status={setup.data} />}
       {notice && <AdminNoticeCard message={notice} onDismiss={() => setNotice(null)} />}
       {home.error && <AdminErrorState error={home.error} onRetry={() => void home.reload()} />}
       {!d && !home.error && <AdminLoadingState />}

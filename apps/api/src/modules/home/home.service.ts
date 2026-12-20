@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { SetupStatus } from '@shapeiro/contracts';
 import {
   HOME_COACH_CODES, PERMISSIONS, alertsForModules, memberFollowUpAlerts, usesWorkoutSheet,
   type HomeBusiness, type HomeCheckIns, type HomeCoach, type HomeCoachCode, type HomeDesk, type HomeMember, type HomeSummary,
@@ -33,6 +34,19 @@ function shiftMonth(month: string, delta: number): string {
 @Injectable()
 export class HomeService {
   constructor(private readonly prisma: PrismaService, private readonly rules: BusinessRulesService) {}
+
+  async setup(organizationId: string): Promise<SetupStatus> {
+    const where = { organizationId };
+    const [org, rules, plans, team, members] = await Promise.all([
+      this.prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { document: true, supportPhone: true } }),
+      this.prisma.businessRuleChange.count({ where }),
+      this.prisma.plan.count({ where: { ...where, deletedAt: null } }),
+      this.prisma.user.count({ where: { ...where, deletedAt: null } }),
+      this.prisma.member.count({ where: { ...where, deletedAt: null } }),
+    ]);
+    return { academyData: Boolean(org.document?.trim() || org.supportPhone?.trim()), rules: rules > 0,
+      plans: plans > 0, team: team >= 2, firstMember: members > 0 };
+  }
 
   async summary(organizationId: string, user: AuthenticatedUser): Promise<HomeSummary> {
     const can = (p: string) => user.permissions.includes(p as never);

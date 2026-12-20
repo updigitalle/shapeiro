@@ -104,3 +104,13 @@ export function percentChange(current: number, previous: number): number | null 
   if (previous === 0) return null;
   return Math.round(((current - previous) / previous) * 100);
 }
+
+/** Primeiros passos de uma academia nova (só o dono vê). */
+export const SetupStatusSchema = z.object({
+  academyData: z.boolean(),
+  rules: z.boolean(),
+  plans: z.boolean(),
+  team: z.boolean(),
+  firstMember: z.boolean(),
+});
+export type SetupStatus = z.infer<typeof SetupStatusSchema>;

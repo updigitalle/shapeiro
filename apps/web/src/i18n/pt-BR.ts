@@ -62,6 +62,16 @@ export const ptBR = {
     noInvoices: 'Nenhuma cobrança gerada ainda.',
     paid: 'Paga',
     markPaid: 'Marcar como paga',
+    setup: {
+      title: 'Primeiros passos',
+      academyData: 'Preencha o documento ou o telefone da academia',
+      rules: 'Revise as regras da academia',
+      plans: 'Cadastre o primeiro plano',
+      team: 'Dê acesso a alguém da equipe',
+      firstMember: 'Cadastre o primeiro aluno',
+      done: 'feito',
+      todo: 'a fazer',
+    },
     ownerNotice: 'A mensalidade do sistema de {price}, vencida em {date}, está em aberto. Fale com quem vendeu o sistema para evitar o bloqueio.',
   },
   errors: {

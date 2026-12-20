@@ -1,6 +1,7 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, HttpStatus } from '@nestjs/common';
+import { ApiException } from '../../common/exceptions/api.exception';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { BillingNotice, HomeSummary } from '@shapeiro/contracts';
+import type { BillingNotice, HomeSummary, SetupStatus } from '@shapeiro/contracts';
 import { CurrentTenant, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AllowAuthenticated } from '../../common/decorators/require-permissions.decorator';
 import type { AuthenticatedUser, TenantContext } from '../../common/types/request-context';
@@ -12,6 +13,14 @@ import { HomeService } from './home.service';
 @Controller('home')
 export class HomeController {
   constructor(private readonly home: HomeService, private readonly billing: BillingService) {}
+
+  /** Primeiros passos: só o dono. */
+  @Get('setup')
+  @AllowAuthenticated()
+  setup(@CurrentTenant() tenant: TenantContext, @CurrentUser() user: AuthenticatedUser): Promise<SetupStatus> {
+    if (user.roleCode !== 'OWNER') throw new ApiException(HttpStatus.FORBIDDEN, 'FORBIDDEN', 'Só o dono vê os primeiros passos.');
+    return this.home.setup(tenant.organizationId);
+  }
 
   /** Atraso da assinatura do sistema: só o dono vê. */
   @Get('billing-notice')

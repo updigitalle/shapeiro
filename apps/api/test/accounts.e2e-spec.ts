@@ -22,18 +22,22 @@ describe('Contas separadas dos usuários', () => {
     const { adminB } = ctx.fixtures.orgB;
     const admin = await loginAs(ctx.httpServer, ctx.fixtures.orgA.adminA);
 
-    await request(ctx.httpServer)
+    const created = await request(ctx.httpServer)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${admin.accessToken}`)
       .send({
         email: adminB.email.toUpperCase(),
-        password: 'OutraSenha!123',
         fullName: 'Dono das duas',
         roleId: ctx.fixtures.orgA.roleViewerId,
         allUnitsAccess: true,
         unitIds: [],
       })
       .expect(201);
+    await request(ctx.httpServer)
+      .post(`/api/v1/invites/${created.body.invite.path.split('/').pop()}/accept`)
+      .set('Origin', 'http://localhost:3000')
+      .send({ password: adminB.password })
+      .expect(204);
 
     expect(await ctx.prisma.account.count({ where: { email: adminB.email } })).toBe(1);
     await loginAs(ctx.httpServer, { ...adminB, organizationSlug: ctx.fixtures.orgB.slug });

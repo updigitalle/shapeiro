@@ -32,6 +32,13 @@ export class UsersController {
     return this.service.create(tenant.organizationId, user, body);
   }
 
+  @Post(':id/invite')
+  @RequirePermissions(PERMISSIONS.USERS_UPDATE)
+  @ApiOperation({ summary: 'Gera um novo link de convite' })
+  reinvite(@Param('id') id: string, @CurrentTenant() tenant: TenantContext, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.reinvite(tenant.organizationId, user, id);
+  }
+
   @Patch(':id')
   @RequirePermissions(PERMISSIONS.USERS_UPDATE)
   @ApiOperation({ summary: 'Atualiza usuário interno da organização autenticada' })

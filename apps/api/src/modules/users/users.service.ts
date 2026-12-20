@@ -6,7 +6,7 @@ import { assertCanGrantPermissions, assertCanGrantUnits } from '../../common/uti
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { findOrCreateAccount } from '../auth/accounts';
-import { PasswordService } from '../auth/password.service';
+import { InvitesService } from '../invites/invites.service';
 import type { CreateUserBody, UpdateUserBody } from '@shapeiro/contracts';
 
 const userInclude = { unitAccesses: { select: { unitId: true, isDefault: true } } } as const;
@@ -29,7 +29,7 @@ function serializeUser(row: {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService, private readonly passwords: PasswordService,
+  constructor(private readonly prisma: PrismaService, private readonly invites: InvitesService,
     private readonly audit: AuditService) {}
 
   async list(organizationId: string) {
@@ -69,14 +69,13 @@ export class UsersService {
     const duplicate = await this.prisma.user.findFirst({ where: { organizationId, email }, select: { id: true } });
     if (duplicate) throw new ApiException(HttpStatus.CONFLICT, 'CONFLICT', 'E-mail já cadastrado nesta organização.');
     await this.validateReferences(organizationId, actor, input.roleId, input.unitIds);
-    const passwordHash = await this.passwords.hash(input.password);
     const row = await this.prisma.$transaction(async (tx) => {
-      const account = await findOrCreateAccount(tx, email, passwordHash);
+      const account = await findOrCreateAccount(tx, email, null);
       const user = await tx.user.create({ data: { organizationId, accountId: account.id, email,
         fullName: input.fullName, displayName: input.displayName ?? null,
         phone: input.phone ?? null, avatarUrl: input.avatarUrl ?? null,
         locale: input.locale ?? 'pt-BR', roleId: input.roleId,
-        status: input.status ?? 'ACTIVE', allUnitsAccess: input.allUnitsAccess,
+        status: 'INVITED', allUnitsAccess: input.allUnitsAccess,
         specialties: input.specialties ?? [], crefNumber: input.crefNumber ?? null } });
       if (input.unitIds.length) await tx.userUnitAccess.createMany({ data: input.unitIds.map((unitId, index) => ({
         organizationId, userId: user.id, unitId, isDefault: index === 0,
@@ -85,38 +84,45 @@ export class UsersService {
     });
     await this.audit.record({ organizationId, actorUserId, action: 'user.created',
       resourceType: 'user', resourceId: row.id, metadata: { roleId: input.roleId } });
-    return serializeUser(row);
+    const invite = await this.invites.create(row.accountId, organizationId);
+    return { ...serializeUser(row), invite };
+  }
+
+  /** Link novo para quem ainda não aceitou o convite. */
+  async reinvite(organizationId: string, actor: AuthenticatedUser, id: string) {
+    const existing = await this.manageable(organizationId, actor, id);
+    if (existing.status !== 'INVITED') throw new ApiException(HttpStatus.CONFLICT, 'CONFLICT', 'Esta pessoa já ativou o acesso.');
+    const invite = await this.invites.create(existing.accountId, organizationId);
+    await this.audit.record({ organizationId, actorUserId: actor.userId, action: 'user.invited',
+      resourceType: 'user', resourceId: id });
+    return invite;
+  }
+
+  /** Carrega o usuário, recusando quem é mais privilegiado ou de fora do escopo do ator. */
+  private async manageable(organizationId: string, actor: AuthenticatedUser, id: string) {
+    const existing = await this.prisma.user.findFirst({ where: { organizationId, id, deletedAt: null },
+      include: userInclude });
+    if (!existing) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Usuário não encontrado.');
+    const targetKeys = (await this.rolePermissionKeys(organizationId, existing.roleId)) ?? [];
+    assertCanGrantPermissions(actor, targetKeys);
+    assertCanGrantUnits(actor, existing.allUnitsAccess, existing.unitAccesses.map((access) => access.unitId));
+    return existing;
   }
 
   async update(organizationId: string, actor: AuthenticatedUser, id: string, input: UpdateUserBody) {
     const actorUserId = actor.userId;
-    const existing = await this.prisma.user.findFirst({ where: { organizationId, id, deletedAt: null },
-      include: userInclude });
-    if (!existing) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Usuário não encontrado.');
     const selfPrivilegeFields = ['roleId', 'status', 'allUnitsAccess', 'unitIds'] as const;
     if (id === actor.userId && selfPrivilegeFields.some((field) => field in input)) {
       throw new ApiException(HttpStatus.FORBIDDEN, 'PERMISSION_DENIED',
         'Não é permitido alterar o próprio papel, status ou acesso a unidades.');
     }
-    // Não pode gerenciar usuário mais privilegiado ou fora do seu escopo de unidades
-    const targetKeys = (await this.rolePermissionKeys(organizationId, existing.roleId)) ?? [];
-    assertCanGrantPermissions(actor, targetKeys);
-    assertCanGrantUnits(actor, existing.allUnitsAccess, existing.unitAccesses.map((access) => access.unitId));
+    const existing = await this.manageable(organizationId, actor, id);
+    // Sem isto, ativar aqui daria acesso sem a pessoa aceitar o convite
+    if (existing.status === 'INVITED' && input.status === 'ACTIVE') {
+      throw new ApiException(HttpStatus.CONFLICT, 'CONFLICT', 'A pessoa ativa o acesso pelo link do convite.');
+    }
     assertCanGrantUnits(actor, input.allUnitsAccess, input.unitIds);
     await this.validateReferences(organizationId, actor, input.roleId, input.unitIds);
-    const email = input.email?.trim().toLowerCase();
-    if (email && email !== existing.email) {
-      const duplicate = await this.prisma.user.findFirst({ where: { organizationId, email, id: { not: id } }, select: { id: true } });
-      if (duplicate) throw new ApiException(HttpStatus.CONFLICT, 'CONFLICT', 'E-mail já cadastrado nesta organização.');
-    }
-    const emailChanged = Boolean(email && email !== existing.email);
-    // Senha e e-mail são da conta: com acesso a outra academia, só a própria pessoa mexe.
-    if (input.password || emailChanged) {
-      const elsewhere = await this.prisma.user.count({ where: { accountId: existing.accountId, organizationId: { not: organizationId }, deletedAt: null } });
-      const taken = emailChanged && await this.prisma.account.findUnique({ where: { email }, select: { id: true } });
-      if (elsewhere > 0 || taken) throw new ApiException(HttpStatus.CONFLICT, 'CONFLICT', 'Este acesso é usado em outra academia e não pode ser alterado aqui.');
-    }
-    const passwordHash = input.password ? await this.passwords.hash(input.password) : undefined;
     const row = await this.prisma.$transaction(async (tx) => {
       // §15: nunca deixar a academia sem OWNER ativo (trava a organização)
       await assertKeepsActiveOwner(tx, {
@@ -125,7 +131,6 @@ export class UsersService {
         nextRoleId: input.roleId, nextStatus: input.status,
       });
       await tx.user.update({ where: { organizationId_id: { organizationId, id } }, data: {
-        ...(email ? { email } : {}),
         ...('fullName' in input ? { fullName: input.fullName } : {}),
         ...('displayName' in input ? { displayName: input.displayName } : {}),
         ...('phone' in input ? { phone: input.phone } : {}),
@@ -137,17 +142,13 @@ export class UsersService {
         ...(input.specialties ? { specialties: input.specialties } : {}),
         ...('crefNumber' in input ? { crefNumber: input.crefNumber ?? null } : {}),
       } });
-      if (passwordHash || emailChanged) await tx.account.update({ where: { id: existing.accountId }, data: {
-        ...(emailChanged ? { email } : {}),
-        ...(passwordHash ? { passwordHash, passwordChangedAt: new Date() } : {}),
-      } });
       if (input.unitIds) {
         await tx.userUnitAccess.deleteMany({ where: { organizationId, userId: id } });
         if (input.unitIds.length) await tx.userUnitAccess.createMany({ data: input.unitIds.map((unitId, index) => ({
           organizationId, userId: id, unitId, isDefault: index === 0,
         })) });
       }
-      if (passwordHash || (input.status && input.status !== 'ACTIVE')) {
+      if (input.status && input.status !== 'ACTIVE') {
         await tx.refreshToken.updateMany({ where: { organizationId, userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
       }
       return tx.user.findUniqueOrThrow({ where: { organizationId_id: { organizationId, id } }, include: userInclude });

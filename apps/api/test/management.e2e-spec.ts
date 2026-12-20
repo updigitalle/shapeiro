@@ -32,7 +32,7 @@ describe('Fase 0 — Gestão central com banco real', () => {
     const userResponse = await request(ctx.httpServer)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${adminA}`)
-      .send({ email, password: 'TestPass!Phase0', fullName: 'Usuário de teste',
+      .send({ email, fullName: 'Usuário de teste',
         roleId, allUnitsAccess: false, unitIds: [ctx.fixtures.orgA.unitA1Id] })
       .expect(201);
     const userId = userResponse.body.id as string;
@@ -41,8 +41,10 @@ describe('Fase 0 — Gestão central com banco real', () => {
     expect(JSON.stringify(userResponse.body)).not.toContain('passwordHash');
 
     const saved = await ctx.prisma.user.findFirst({ where: { organizationId: ctx.fixtures.orgA.id, id: userId }, include: { account: true } });
+    // Sem senha até a pessoa aceitar o convite
+    expect(saved?.status).toBe('INVITED');
     expect(saved?.email).toBe(email);
-    expect(saved?.account.passwordHash).not.toBe('TestPass!Phase0');
+    expect(saved?.account.passwordHash).toBeNull();
 
     const usersB = await request(ctx.httpServer)
       .get('/api/v1/users')
@@ -73,7 +75,7 @@ describe('Fase 0 — Gestão central com banco real', () => {
     await request(ctx.httpServer)
       .post('/api/v1/users')
       .set('Authorization', `Bearer ${adminA}`)
-      .send({ email: `cross.${ctx.fixtures.runId}@phase0.test`, password: 'TestPass!Phase0',
+      .send({ email: `cross.${ctx.fixtures.runId}@phase0.test`,
         fullName: 'Usuário cruzado', roleId: ctx.fixtures.orgB.roleAdminId,
         allUnitsAccess: false, unitIds: [ctx.fixtures.orgB.unitB1Id] })
       .expect(400);

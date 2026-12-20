@@ -1,5 +1,11 @@
 import type { ChangeOwnPasswordInput } from '@shapeiro/contracts';
 import {
+  CreatedUserSchema,
+  InviteInfoSchema,
+  InviteLinkSchema,
+  type CreatedUser,
+  type InviteInfo,
+  type InviteLink,
   LoginResultSchema,
   MyAcademiesResponseSchema,
   type LoginResult,
@@ -182,9 +188,15 @@ export const usersApi = {
     return UserListResponseSchema.parse(raw);
   },
 
-  async create(input: CreateUserInput): Promise<User> {
+  async create(input: CreateUserInput): Promise<CreatedUser> {
     const raw = await apiRequest<unknown>('/users', { method: 'POST', body: input });
-    return UserSchema.parse(raw);
+    return CreatedUserSchema.parse(raw);
+  },
+
+  /** Link novo para quem ainda não aceitou o convite. */
+  async reinvite(id: string): Promise<InviteLink> {
+    const raw = await apiRequest<unknown>(`/users/${encodeURIComponent(id)}/invite`, { method: 'POST' });
+    return InviteLinkSchema.parse(raw);
   },
 
   async update(id: string, input: UpdateUserInput): Promise<User> {
@@ -193,6 +205,17 @@ export const usersApi = {
       body: input,
     });
     return UserSchema.parse(raw);
+  },
+};
+
+export const invitesApi = {
+  async info(token: string, signal?: AbortSignal): Promise<InviteInfo> {
+    const raw = await apiRequest<unknown>(`/invites/${encodeURIComponent(token)}`, { method: 'GET', signal, skipAuthRefresh: true });
+    return InviteInfoSchema.parse(raw);
+  },
+
+  async accept(token: string, password: string): Promise<void> {
+    await apiRequest<void>(`/invites/${encodeURIComponent(token)}/accept`, { method: 'POST', body: { password }, skipAuthRefresh: true });
   },
 };
 

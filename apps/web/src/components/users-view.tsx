@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { MODALITY_CATEGORY_LABELS, PERMISSIONS } from '@shapeiro/contracts';
-import type { Role, User, UserStatus } from '@shapeiro/contracts';
+import type { InviteLink, Role, User, UserStatus } from '@shapeiro/contracts';
 import {
   BandCard,
   Button,
@@ -26,6 +26,7 @@ import { AdminNoticeCard, useAdminShell } from './admin-shell';
 import { AdminPageHeader } from './admin/page-header';
 import { AdminAccessDenied, AdminErrorState, AdminLoadingState } from './admin/page-states';
 import { UserFormDrawer } from './admin/user-form-drawer';
+import { InviteLinkCard } from './admin/invite-link-card';
 import { useSession } from './session-provider';
 import { TeamTabs } from './admin/section-tabs';
 
@@ -54,6 +55,15 @@ export function UsersView() {
 
   const [drawer, setDrawer] = useState<DrawerState>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [invite, setInvite] = useState<{ name: string; link: InviteLink } | null>(null);
+
+  const reinvite = async (target: User) => {
+    try {
+      setInvite({ name: target.fullName, link: await usersApi.reinvite(target.id) });
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : ptBR.errors.genericDescription);
+    }
+  };
 
   const roleById = useMemo(() => new Map((roles.data ?? []).map((role) => [role.id, role])), [roles.data]);
   const list = useMemo(
@@ -105,6 +115,7 @@ export function UsersView() {
       />
       <TeamTabs />
 
+      {invite && <InviteLinkCard name={invite.name} invite={invite.link} onClose={() => setInvite(null)} />}
       {notice && <AdminNoticeCard message={notice} onDismiss={() => setNotice(null)} />}
 
       {users.loading && !users.data ? (
@@ -197,7 +208,12 @@ export function UsersView() {
                         </td>
                         {canUpdate && (
                           <td className="px-5 py-3.5">
-                            <div className="flex justify-end">
+                            <div className="flex justify-end gap-2">
+                              {item.status === 'INVITED' && (
+                                <Button variant="ghost" size="sm" data-testid="reinvite" onClick={() => { void reinvite(item); }}>
+                                  {copy.newLink}
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -228,8 +244,9 @@ export function UsersView() {
           roles={roles.data}
           rolesError={rolesError}
           onClose={() => setDrawer(null)}
-          onSaved={(mode) => {
+          onSaved={(mode, saved, link) => {
             setDrawer(null);
+            if (link) setInvite({ name: saved.fullName, link });
             setNotice(mode === 'create' ? copy.createdNotice : copy.updatedNotice);
             void users.reload();
           }}

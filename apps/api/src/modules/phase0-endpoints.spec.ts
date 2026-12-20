@@ -12,6 +12,7 @@ import type { PasswordService } from './auth/password.service';
 import type { TokenService } from './auth/token.service';
 import { ModulesService } from './modules/modules.service';
 import { SafeBrandingSchema } from './organizations/organizations.controller';
+import type { InvitesService } from './invites/invites.service';
 import { UsersService } from './users/users.service';
 
 // Testes unitários com Prisma mockado. Integração contra PostgreSQL real fica na suíte e2e (test/).
@@ -90,8 +91,7 @@ describe('POST/PATCH /users — tenant, escopo e anti-escalada', () => {
       unit: { count: vi.fn().mockResolvedValue(1) },
       $transaction: vi.fn(),
     };
-    const passwords = { hash: vi.fn().mockResolvedValue('hash') };
-    const service = new UsersService(prisma as unknown as PrismaService, passwords as unknown as PasswordService,
+    const service = new UsersService(prisma as unknown as PrismaService, {} as unknown as InvitesService,
       audit() as unknown as AuditService);
     return { prisma, service };
   }
@@ -103,18 +103,18 @@ describe('POST/PATCH /users — tenant, escopo e anti-escalada', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('impede gerenciar usuário mais privilegiado (ex.: trocar senha do dono)', async () => {
+  it('impede gerenciar usuário mais privilegiado (ex.: renomear o dono)', async () => {
     const { service, prisma } = setup([PERMISSIONS.AUDIT_READ]);
-    await expect(service.update('org_a', actor(), 'usr_target', { password: 'NovaSenha!123' }))
+    await expect(service.update('org_a', actor(), 'usr_target', { fullName: 'Outro Nome' }))
       .rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
     expect(prisma.user.findFirst.mock.calls[0]![0].where).toMatchObject({ organizationId: 'org_a', id: 'usr_target' });
   });
 
   it('impede conceder acesso a todas as unidades ou a unidade fora do escopo', async () => {
     const { service } = setup();
-    await expect(service.create('org_a', actor(), { email: 'n@a.local', password: 'Senha!12345', fullName: 'Novo',
+    await expect(service.create('org_a', actor(), { email: 'n@a.local', fullName: 'Novo',
       roleId: 'role_target', allUnitsAccess: true, unitIds: [], specialties: [] })).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
-    await expect(service.create('org_a', actor(), { email: 'n@a.local', password: 'Senha!12345', fullName: 'Novo',
+    await expect(service.create('org_a', actor(), { email: 'n@a.local', fullName: 'Novo',
       roleId: 'role_target', allUnitsAccess: false, unitIds: ['unit_other'], specialties: [] })).rejects.toMatchObject({ code: 'UNIT_ACCESS_DENIED' });
   });
 });

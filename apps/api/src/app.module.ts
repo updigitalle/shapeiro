@@ -14,6 +14,7 @@ import { HealthModule } from './modules/health/health.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { UnitsModule } from './modules/units/units.module';
 import { ModulesModule } from './modules/modules/modules.module';
+import { InvitesModule } from './modules/invites/invites.module';
 import { UsersModule } from './modules/users/users.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
@@ -89,6 +90,7 @@ import { PrismaModule } from './prisma/prisma.module';
     OrganizationsModule,
     UnitsModule,
     ModulesModule,
+    InvitesModule,
     UsersModule,
     RolesModule,
     OnboardingModule,

@@ -260,6 +260,7 @@ model Organization {
   waQuickReplies    WaQuickReply[]
   waAutomations     WaAutomation[]
   waAutomationSends WaAutomationSend[]
+  invites AccountInvite[]
 
   @@index([status])
   @@index([deletedAt])
@@ -391,9 +392,27 @@ model Account {
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  users User[]
+  users   User[]
+  invites AccountInvite[]
 
   @@map("accounts")
+}
+
+/// Link de uso único para a pessoa definir (ou confirmar) a senha e entrar na academia.
+model AccountInvite {
+  id             String    @id @default(cuid())
+  tokenHash      String    @unique @map("token_hash")
+  accountId      String    @map("account_id")
+  organizationId String    @map("organization_id")
+  expiresAt      DateTime  @map("expires_at")
+  usedAt         DateTime? @map("used_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  account      Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, organizationId])
+  @@map("account_invites")
 }
 
 model User {

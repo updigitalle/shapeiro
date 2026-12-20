@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { CreateUserSchema, MODALITY_CATEGORY_LABELS, ModalityCategorySchema, PERMISSIONS, UpdateUserSchema, UserStatusSchema, normalizeCref } from '@shapeiro/contracts';
-import type { CreateUserInput, ModalityCategory, Role, UpdateUserInput, User, UserStatus } from '@shapeiro/contracts';
+import type { CreateUserInput, InviteLink, ModalityCategory, Role, UpdateUserInput, User, UserStatus } from '@shapeiro/contracts';
 import { Button, Drawer, Input, Select } from '@shapeiro/ui';
 import { ptBR } from '../../i18n';
 import { usersApi } from '../../lib/api';
@@ -26,7 +26,7 @@ interface UserFormDrawerProps {
   roles: Role[] | null;
   rolesError: string | null;
   onClose: () => void;
-  onSaved: (mode: 'create' | 'edit', user: User) => void;
+  onSaved: (mode: 'create' | 'edit', user: User, invite?: InviteLink) => void;
 }
 
 export function UserFormDrawer(props: UserFormDrawerProps) {
@@ -79,7 +79,6 @@ function UserForm({
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
-  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [roleId, setRoleId] = useState(user?.roleId ?? '');
   const [status, setStatus] = useState<UserStatus>(user?.status ?? 'ACTIVE');
@@ -96,10 +95,8 @@ function UserForm({
     fullName: fullName.trim(),
     ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
     email: email.trim().toLowerCase(),
-    password,
     ...(phone.trim() ? { phone: phone.trim() } : {}),
     roleId,
-    status,
     // Academia única (ADR-007): toda a equipe acessa a academia
     allUnitsAccess: true,
     unitIds: [],
@@ -111,10 +108,7 @@ function UserForm({
     const payload: UpdateUserInput = {};
     if (fullName.trim() !== current.fullName) payload.fullName = fullName.trim();
     if (orNull(displayName) !== current.displayName) payload.displayName = orNull(displayName);
-    const nextEmail = email.trim().toLowerCase();
-    if (nextEmail !== current.email) payload.email = nextEmail;
     if (orNull(phone) !== current.phone) payload.phone = orNull(phone);
-    if (password) payload.password = password;
     if (!sameList(specialties, current.specialties)) payload.specialties = specialties;
     if (crefValue() !== current.crefNumber) payload.crefNumber = crefValue() as string | null;
     if (!isSelf) {
@@ -149,10 +143,12 @@ function UserForm({
 
     setSubmitting(true);
     try {
-      const saved = isEdit
-        ? await usersApi.update(user.id, parsed.data as UpdateUserInput)
-        : await usersApi.create(parsed.data as CreateUserInput);
-      onSaved(isEdit ? 'edit' : 'create', saved);
+      if (isEdit) {
+        onSaved('edit', await usersApi.update(user.id, parsed.data as UpdateUserInput));
+      } else {
+        const { invite, ...saved } = await usersApi.create(parsed.data as CreateUserInput);
+        onSaved('create', saved, invite);
+      }
     } catch (err) {
       const feedback = apiErrorFeedback(err);
       setFormError(feedback.message);
@@ -202,17 +198,9 @@ function UserForm({
         onChange={(event) => setEmail(event.target.value)}
         error={fieldErrors.email}
         autoComplete="off"
-        required
-      />
-      <Input
-        type="password"
-        label={isEdit ? copy.fields.newPassword : copy.fields.password}
-        hint={isEdit ? copy.newPasswordHint : copy.passwordHint}
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        error={fieldErrors.password}
-        autoComplete="new-password"
         required={!isEdit}
+        readOnly={isEdit}
+        hint={isEdit ? copy.emailLockedHint : copy.inviteHint}
       />
 
       <fieldset className="flex flex-col gap-3 border-t border-[var(--shapeiro-border)] pt-4" data-testid="user-specialties">
@@ -254,19 +242,21 @@ function UserForm({
               </option>
             ))}
           </Select>
-          <Select
-            label={copy.fields.status}
-            value={status}
-            onChange={(event) => setStatus(event.target.value as UserStatus)}
-            error={fieldErrors.status}
-            disabled={accessLocked}
-          >
-            {USER_STATUS_OPTIONS.map((value) => (
-              <option key={value} value={value}>
-                {copy.status[value]}
-              </option>
-            ))}
-          </Select>
+          {isEdit && (
+            <Select
+              label={copy.fields.status}
+              value={status}
+              onChange={(event) => setStatus(event.target.value as UserStatus)}
+              error={fieldErrors.status}
+              disabled={accessLocked}
+            >
+              {USER_STATUS_OPTIONS.map((value) => (
+                <option key={value} value={value}>
+                  {copy.status[value]}
+                </option>
+              ))}
+            </Select>
+          )}
         </div>
 
       </div>

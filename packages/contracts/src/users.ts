@@ -16,14 +16,12 @@ const CrefSchema = z.string().regex(CREF_PATTERN, 'CREF no formato 012345-G/SP.'
 /** Payload de POST /users; normalização do e-mail e referências ficam no servidor. */
 export const CreateUserSchema = z.object({
   email: z.string().email().max(254),
-  password: z.string().min(8).max(128),
   fullName: z.string().min(2).max(160),
   displayName: z.string().max(100).nullable().optional(),
   phone: z.string().max(32).nullable().optional(),
   avatarUrl: SafeAssetUrlSchema.nullable().optional(),
   locale: z.string().min(2).max(16).optional(),
   roleId: z.string().min(1),
-  status: UserStatusSchema.optional(),
   // Academia única (ADR-007): toda a equipe acessa a unidade da academia
   allUnitsAccess: z.boolean().default(true),
   unitIds: z.array(z.string().min(1)).default([]),
@@ -32,7 +30,10 @@ export const CreateUserSchema = z.object({
 });
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;
 
-export const UpdateUserSchema = CreateUserSchema.partial();
+// E-mail e senha são da conta: só a própria pessoa mexe neles.
+export const UpdateUserSchema = CreateUserSchema.omit({ email: true })
+  .extend({ status: UserStatusSchema })
+  .partial();
 export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;
 
 // Aliases para substituir os schemas locais dos controllers sem mudar os consumidores.
@@ -65,3 +66,19 @@ export type User = z.infer<typeof UserSchema>;
 /** GET /users responde um array direto. */
 export const UserListResponseSchema = z.array(UserSchema);
 export type UserListResponse = z.infer<typeof UserListResponseSchema>;
+
+export const InviteLinkSchema = z.object({ path: z.string().min(1), expiresAt: IsoDateTimeSchema });
+export type InviteLink = z.infer<typeof InviteLinkSchema>;
+
+export const CreatedUserSchema = UserSchema.extend({ invite: InviteLinkSchema });
+export type CreatedUser = z.infer<typeof CreatedUserSchema>;
+
+export const InviteInfoSchema = z.object({
+  organizationName: z.string().min(1),
+  email: z.string().email(),
+  needsNewPassword: z.boolean(),
+});
+export type InviteInfo = z.infer<typeof InviteInfoSchema>;
+
+export const AcceptInviteSchema = z.object({ password: z.string().min(8).max(128) }).strict();
+export type AcceptInviteInput = z.infer<typeof AcceptInviteSchema>;

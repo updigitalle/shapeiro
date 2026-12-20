@@ -12,6 +12,8 @@ export type AuditAction =
   | 'auth.login.no_active_unit'
   | 'user.created'
   | 'user.updated'
+  | 'user.invited'
+  | 'user.invite_accepted'
   | 'user.deactivated'
   | 'role.created'
   | 'role.updated'

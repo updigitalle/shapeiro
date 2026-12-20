@@ -395,5 +395,8 @@ export class WhatsappService implements OnModuleInit {
     if (!(await this.prisma.waQuickReply.count({ where: { id, organizationId } }))) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Resposta não encontrada.');
     return this.prisma.waQuickReply.update({ where: { id }, data: input, select });
   }
-  async removeQuickReply(organizationId: string, id: string): Promise<void> { await this.prisma.waQuickReply.deleteMany({ where: { id, organizationId } }); }
+  async removeQuickReply(organizationId: string, id: string): Promise<void> {
+    const removed = await this.prisma.waQuickReply.deleteMany({ where: { id, organizationId } });
+    if (!removed.count) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Resposta não encontrada.');
+  }
 }

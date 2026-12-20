@@ -56,6 +56,15 @@ export class InvitesService {
     if (current && !(await this.passwords.verify(password, current))) {
       throw new ApiException(HttpStatus.UNAUTHORIZED, 'INVALID_CREDENTIALS', 'Senha incorreta.');
     }
+    if (!current && !invite.resetsPassword) {
+      // Quem foi convidado antes por outra academia cria a senha por aquele convite; um dono não define a senha de outro.
+      const earlier = await this.prisma.accountInvite.count({ where: { accountId: invite.accountId, usedAt: null, resetsPassword: false,
+        expiresAt: { gt: new Date() }, organizationId: { not: invite.organizationId }, createdAt: { lt: invite.createdAt } } });
+      if (earlier) {
+        throw new ApiException(HttpStatus.CONFLICT, 'CONFLICT',
+          'Esta pessoa já tem um convite de outra academia. Ela precisa aceitar aquele primeiro e depois este, com a mesma senha.');
+      }
+    }
     const passwordHash = current ? null : await this.passwords.hash(password);
     await this.prisma.$transaction(async (tx) => {
       const used = await tx.accountInvite.updateMany({

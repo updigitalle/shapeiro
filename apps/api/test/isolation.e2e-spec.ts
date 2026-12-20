@@ -224,6 +224,10 @@ describe('Isolamento entre academias', () => {
   it('com o id da outra academia, nenhuma rota responde com sucesso nem quebra', async () => {
     const leaks: string[] = [];
     const untested: string[] = [];
+    const snapshot = async () => Object.fromEntries(await Promise.all(Object.entries(ids).map(async ([model, id]) => [model,
+      JSON.stringify(await (ctx.prisma as unknown as Record<string, { findFirst: (q: object) => Promise<object | null> }>)[model]!
+        .findFirst({ where: { id, organizationId: b.orgId } }))])));
+    const before = await snapshot();
     for (const [key, probe] of Object.entries(ROUTES)) {
       if ('skip' in probe) continue;
       const id = ids[probe.model];
@@ -240,11 +244,8 @@ describe('Isolamento entre academias', () => {
     }
     console.info(`[isolamento] rotas sem registro na academia B para provar: ${untested.length ? untested.join(', ') : 'nenhuma'}`);
     expect(leaks).toEqual([]);
-    // As tentativas de apagar ou mudar não mexeram em nada da academia B.
-    for (const [model, id] of Object.entries(ids)) {
-      const delegate = (ctx.prisma as unknown as Record<string, { findFirst: (q: object) => Promise<object | null> }>)[model]!;
-      expect(await delegate.findFirst({ where: { id, organizationId: b.orgId } }), model).not.toBeNull();
-    }
+    // As tentativas de apagar ou mudar não mexeram em nada da academia B (nem um campo).
+    expect(await snapshot()).toEqual(before);
   });
 
   it('nenhuma listagem da academia A mostra registro da B', async () => {

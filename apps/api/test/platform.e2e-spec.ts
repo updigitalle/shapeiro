@@ -68,6 +68,16 @@ describe('Painel do vendedor', () => {
     await teardownPhase0TestContext(ctx);
   });
 
+  it('a senha de quem foi convidado por outra academia antes não pode ser criada pelo link de uma academia nova', async () => {
+    const email = `disputada.${ctx.fixtures.runId}@vendedor.test`;
+    const first = await newAcademy('Primeira', email);
+    const second = await newAcademy('Segunda', email);
+    await post(`/invites/${tokenOf(second.invite)}/accept`, { password: 'SenhaDoIntruso!1' }).expect(409);
+    await post(`/invites/${tokenOf(first.invite)}/accept`, { password: PASSWORD }).expect(204);
+    await post(`/invites/${tokenOf(second.invite)}/accept`, { password: 'SenhaDoIntruso!1' }).expect(401);
+    await post(`/invites/${tokenOf(second.invite)}/accept`, { password: PASSWORD }).expect(204);
+  });
+
   it('os dois mundos não se misturam e o primeiro acesso público acabou', async () => {
     const staff = await loginAs(ctx.httpServer, ctx.fixtures.orgA.adminA);
     await http().get('/api/v1/platform/academies').set('Authorization', `Bearer ${staff.accessToken}`).expect(401);

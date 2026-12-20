@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BillingService } from '../src/modules/platform/billing.service';
 import {
   createPhase0TestContext,
@@ -80,6 +80,18 @@ describe('Cobrança das academias', () => {
     expect(await status()).toBe('SUSPENDED');
     await post(`/platform/academies/${org}/unblock`).expect(204);
     expect(await status()).toBe('ACTIVE');
+  });
+
+  it('bloqueio manual feito durante a conferência da cobrança não é desfeito', async () => {
+    await ctx.prisma.platformInvoice.updateMany({ where: { organizationId: org }, data: { paidAt: new Date() } });
+    // a cobrança leu a situação antes do clique em "bloquear"
+    const stale = await billing.situation(org);
+    await post(`/platform/academies/${org}/block`).expect(204);
+    vi.spyOn(billing, 'situation').mockResolvedValueOnce({ ...stale!, sub: { ...stale!.sub, manualBlock: false,
+      organization: { ...stale!.sub.organization, status: 'SUSPENDED' } }, standing: 'ACTIVE' });
+    await billing.apply(org);
+    expect(await status()).toBe('SUSPENDED');
+    await post(`/platform/academies/${org}/unblock`).expect(204);
   });
 
   it('aviso de atraso aparece só para o dono', async () => {

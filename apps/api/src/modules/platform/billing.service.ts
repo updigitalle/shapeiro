@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service';
 import { dueDatesBetween, standing } from './billing-rules';
 
 const EVERY_MS = 60 * 60 * 1000;
+const START_DELAY_MS = 30_000;
 /** Com quantos dias de antecedência a cobrança aparece. */
 const AHEAD_DAYS = 10;
 
@@ -14,16 +15,24 @@ const AHEAD_DAYS = 10;
 export class BillingService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BillingService.name);
   private timer?: NodeJS.Timeout;
+  private first?: NodeJS.Timeout;
 
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
 
-  onModuleInit(): void {
-    this.timer = setInterval(() => void this.run().catch((e: unknown) =>
-      this.logger.error(`cobrança: ${e instanceof Error ? e.message : String(e)}`)), EVERY_MS);
+onModuleInit(): void {
+    const tick = () => void this.run().catch((e: unknown) =>
+      this.logger.error(`cobrança: ${e instanceof Error ? e.message : String(e)}`));
+    // Também logo depois de subir: reinícios seguidos não podem adiar a cobrança para sempre.
+    this.first = setTimeout(tick, START_DELAY_MS);
+    this.timer = setInterval(tick, EVERY_MS);
+    this.first.unref();
     this.timer.unref();
   }
 
-  onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); }
+  onModuleDestroy(): void {
+    if (this.first) clearTimeout(this.first);
+    if (this.timer) clearInterval(this.timer);
+  }
 
   /** Gera as cobranças que faltam e bloqueia ou libera cada academia. Repetir não duplica nada. */
   async run(now = new Date()): Promise<void> {
@@ -67,7 +76,13 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     if (!current) return;
     const status = current.sub.manualBlock || current.standing === 'BLOCKED' ? 'SUSPENDED' : 'ACTIVE';
     if (current.sub.organization.status === status) return;
-    await this.prisma.organization.update({ where: { id: organizationId }, data: { status } });
+    // Grava só se nada mudou desde a leitura: um bloqueio manual feito agora vence, e academia arquivada fica como está.
+    const changed = await this.prisma.organization.updateMany({
+      where: { id: organizationId, status: { in: ['ACTIVE', 'SUSPENDED'] },
+        ...(status === 'ACTIVE' ? { platformSubscription: { is: { manualBlock: false } } } : {}) },
+      data: { status },
+    });
+    if (!changed.count) return;
     await this.audit.record({ organizationId, actorUserId: null,
       action: status === 'SUSPENDED' ? 'platform.blocked' : 'platform.unblocked',
       resourceType: 'organization', resourceId: organizationId });

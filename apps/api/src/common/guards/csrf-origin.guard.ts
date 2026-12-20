@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { MEMBER_REFRESH_COOKIE_NAME, REFRESH_TOKEN_COOKIE_NAME } from '../../modules/auth/auth.constants';
+import { MEMBER_REFRESH_COOKIE_NAME, PLATFORM_REFRESH_COOKIE_NAME, REFRESH_TOKEN_COOKIE_NAME } from '../../modules/auth/auth.constants';
 import { ApiException } from '../exceptions/api.exception';
 import type { RequestWithContext } from '../types/request-context';
 
@@ -15,7 +15,7 @@ function normalizeOrigin(value: string): string | null {
 }
 
 function hasSessionCookie(request: RequestWithContext): boolean {
-  return [REFRESH_TOKEN_COOKIE_NAME, MEMBER_REFRESH_COOKIE_NAME].some((name) => {
+  return [REFRESH_TOKEN_COOKIE_NAME, MEMBER_REFRESH_COOKIE_NAME, PLATFORM_REFRESH_COOKIE_NAME].some((name) => {
     if (request.cookies && Boolean(request.cookies[name])) return true;
     const rawCookie = request.headers?.cookie;
     return typeof rawCookie === 'string' && rawCookie.includes(`${name}=`);

@@ -17,7 +17,7 @@ import { ModulesModule } from './modules/modules/modules.module';
 import { InvitesModule } from './modules/invites/invites.module';
 import { UsersModule } from './modules/users/users.module';
 import { RolesModule } from './modules/roles/roles.module';
-import { OnboardingModule } from './modules/onboarding/onboarding.module';
+import { PlatformModule } from './modules/platform/platform.module';
 import { AccessModule } from './modules/access/access.module';
 import { BusinessRulesModule } from './modules/business-rules/business-rules.module';
 import { MembersModule } from './modules/members/members.module';
@@ -93,7 +93,7 @@ import { PrismaModule } from './prisma/prisma.module';
     InvitesModule,
     UsersModule,
     RolesModule,
-    OnboardingModule,
+    PlatformModule,
     BusinessRulesModule,
     AccessModule,
     MembersModule,

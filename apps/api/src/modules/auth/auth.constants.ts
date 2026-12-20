@@ -13,6 +13,13 @@ export function cookieSecure(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.NODE_ENV === 'production';
 }
 
+export const PLATFORM_REFRESH_COOKIE_NAME = 'shapeiro_platform_refresh';
+
+export function buildPlatformCookieOptions(maxAgeMs?: number): CookieOptions {
+  const apiPrefix = (process.env.API_PREFIX || 'api/v1').replace(/^\/+|\/+$/g, '');
+  return { httpOnly: true, sameSite: 'lax', secure: cookieSecure(), path: `/${apiPrefix}/platform/auth`, maxAge: maxAgeMs };
+}
+
 export function buildRefreshCookieOptions(maxAgeMs: number): CookieOptions {
   const apiPrefix = (process.env.API_PREFIX || 'api/v1').replace(/^\/+|\/+$/g, '');
   return {

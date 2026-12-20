@@ -261,6 +261,7 @@ model Organization {
   waAutomations     WaAutomation[]
   waAutomationSends WaAutomationSend[]
   invites AccountInvite[]
+  platformSubscription PlatformSubscription?
 
   @@index([status])
   @@index([deletedAt])
@@ -406,6 +407,8 @@ model AccountInvite {
   organizationId String    @map("organization_id")
   expiresAt      DateTime  @map("expires_at")
   usedAt         DateTime? @map("used_at")
+  /// Redefinição pedida ao vendedor: define senha nova mesmo para quem já tem.
+  resetsPassword Boolean   @default(false) @map("resets_password")
   createdAt      DateTime  @default(now()) @map("created_at")
 
   account      Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
@@ -2338,4 +2341,47 @@ model WaAutomationSend {
   @@unique([organizationId, key, dedupeKey])
   @@index([organizationId, createdAt])
   @@map("wa_automation_sends")
+}
+
+/// Quem vende o sistema. Não pertence a nenhuma academia.
+model PlatformAdmin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  sessions PlatformSession[]
+
+  @@map("platform_admins")
+}
+
+model PlatformSession {
+  id        String    @id @default(cuid())
+  adminId   String    @map("admin_id")
+  tokenHash String    @unique @map("token_hash")
+  familyId  String    @map("family_id")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  admin PlatformAdmin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@map("platform_sessions")
+}
+
+/// Assinatura que a academia paga ao vendedor.
+model PlatformSubscription {
+  id             String   @id @default(cuid())
+  organizationId String   @unique @map("organization_id")
+  priceCents     Int      @map("price_cents")
+  dueDay         Int      @map("due_day")
+  graceDays      Int      @default(7) @map("grace_days")
+  manualBlock    Boolean  @default(false) @map("manual_block")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("platform_subscriptions")
 }

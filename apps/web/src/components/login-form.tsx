@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -16,7 +16,6 @@ import {
 } from '@shapeiro/ui';
 import { ptBR } from '../i18n';
 import { API_BASE_URL, ShapeiroApiError } from '../lib/api-client';
-import { onboardingApi } from '../lib/api-ops';
 import { useSession } from './session-provider';
 import { ThemeSwitch } from './theme-switch';
 import { ShapeiroMark } from './brand/shapeiro-mark';
@@ -39,18 +38,6 @@ export function LoginView() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  // Sem nenhuma academia cadastrada, o login não tem como funcionar: vai para o primeiro acesso.
-  useEffect(() => {
-    const controller = new AbortController();
-    onboardingApi
-      .status(controller.signal)
-      .then((status) => {
-        if (status.required) router.replace('/primeiro-acesso');
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [router]);
 
   const nextPath = searchParams.get('next');
   const safeRedirect =

@@ -37,16 +37,6 @@ const qs = (params: Record<string, string | number | undefined | null>) => {
 };
 const id = (value: string) => encodeURIComponent(value);
 
-export const onboardingApi = {
-  async status(signal?: AbortSignal): Promise<OnboardingStatus> {
-    const raw = await apiRequest<unknown>('/onboarding/status', { method: 'GET', skipAuthRefresh: true, unitId: null, signal });
-    return OnboardingStatusSchema.parse(raw);
-  },
-  async create(input: OnboardingRequest): Promise<void> {
-    await apiRequest<unknown>('/onboarding', { method: 'POST', body: input, skipAuthRefresh: true, unitId: null });
-  },
-};
-
 export const businessRulesApi = {
   async view(signal?: AbortSignal): Promise<BusinessRulesView> {
     return BusinessRulesViewSchema.parse(await apiRequest<unknown>('/business-rules', { method: 'GET', signal }));

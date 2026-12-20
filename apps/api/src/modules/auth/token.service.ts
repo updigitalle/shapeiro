@@ -190,6 +190,20 @@ export class TokenService {
     return this.jwtService.verifyAsync(token, { secret: this.derivedSecret('org-select'), algorithms: ['HS256'] });
   }
 
+  /** Acesso do vendedor: segredo derivado e audiência próprios, nunca vale nas academias. */
+  signPlatformToken(adminId: string, familyId: string): Promise<string> {
+    return this.jwtService.signAsync({ sub: adminId, sid: familyId }, {
+      secret: this.derivedSecret('platform-access'), algorithm: 'HS256', expiresIn: this.accessTtlSeconds,
+      audience: 'shapeiro-platform',
+    });
+  }
+
+  verifyPlatformToken(token: string): Promise<{ sub: string; sid: string }> {
+    return this.jwtService.verifyAsync(token, {
+      secret: this.derivedSecret('platform-access'), algorithms: ['HS256'], audience: 'shapeiro-platform',
+    });
+  }
+
   generateRefreshToken(now = new Date()): GeneratedRefreshToken {
     const rawToken = randomBytes(48).toString('base64url');
     const tokenHash = this.hashRefreshToken(rawToken);

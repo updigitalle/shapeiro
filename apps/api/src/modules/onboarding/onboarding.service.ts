@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { ModuleKey as PrismaModuleKey } from '@prisma/client';
 import {
@@ -12,86 +13,59 @@ import { ApiException } from '../../common/exceptions/api.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { findOrCreateAccount } from '../auth/accounts';
-import { PasswordService } from '../auth/password.service';
-import type { OnboardingRequest, OnboardingStatus } from './onboarding.schema';
-
-/** Chave fixa do advisory lock que serializa tentativas simultâneas de primeiro acesso. */
-export const ONBOARDING_LOCK_KEY = 7_212_026_001;
 
 /** Mantido por compatibilidade: os nomes dos perfis vivem em @shapeiro/contracts. */
 export const DEFAULT_ROLE_LABELS = SYSTEM_ROLE_LABELS;
 
-export interface OnboardingResult {
-  organizationId: string;
-  organizationSlug: string;
-  unitId: string;
-  ownerUserId: string;
-  roleIds: Record<SystemRoleCode, string>;
+export interface NewAcademy {
+  name: string;
+  ownerName: string;
+  ownerEmail: string;
 }
 
-export interface OnboardingMeta {
-  requestId?: string | null;
-  ipAddress?: string | null;
-  userAgent?: string | null;
+export interface CreatedAcademyIds {
+  organizationId: string;
+  accountId: string;
+  ownerUserId: string;
+}
+
+function slugify(name: string): string {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'academia';
 }
 
 @Injectable()
 export class OnboardingService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly passwords: PasswordService,
     private readonly audit: AuditService,
   ) {}
 
-  async status(): Promise<OnboardingStatus> {
-    // Qualquer organização (inclusive removida logicamente) fecha o primeiro acesso.
-    const count = await this.prisma.organization.count();
-    return { required: count === 0 };
-  }
-
   /**
-   * BUSINESS-RULES §1: cria academia + unidade principal + dono + papéis padrão (§15)
-   * + módulos padrão numa única transação. Só funciona se não existir nenhuma organização.
+   * BUSINESS-RULES §1: cria academia + unidade principal + papéis padrão (§15) + módulos padrão
+   * + dono convidado (sem senha) numa única transação.
    */
-  async onboard(input: OnboardingRequest, meta: OnboardingMeta = {}): Promise<OnboardingResult> {
-    const passwordHash = await this.passwords.hash(input.owner.password);
+  async createAcademy(input: NewAcademy): Promise<CreatedAcademyIds> {
     const now = new Date();
+    const email = input.ownerEmail.trim().toLowerCase();
 
     const result = await this.prisma.$transaction(async (tx) => {
-      // Serializa tentativas simultâneas: a segunda espera e enxerga a organização criada.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ONBOARDING_LOCK_KEY}::bigint)`;
-      if ((await tx.organization.count()) > 0) {
-        throw new ApiException(HttpStatus.CONFLICT, 'CONFLICT',
-          'O primeiro acesso já foi concluído. Entre com a conta do dono da academia.',
-          [{ field: 'body', code: 'onboarding_closed', message: 'Primeiro acesso indisponível.' }]);
-      }
-
       // Catálogo RBAC garantido mesmo sem `prisma:seed` (instalação nova).
-      for (const permission of PERMISSION_CATALOG) {
-        await tx.permission.upsert({
-          where: { key: permission.key },
-          update: {},
-          create: {
-            key: permission.key,
-            resource: permission.resource,
-            action: permission.action,
-            description: permission.description,
-          },
-        });
-      }
+      // skipDuplicates: duas criações ao mesmo tempo não brigam pelo catálogo
+      await tx.permission.createMany({
+        data: PERMISSION_CATALOG.map(({ key, resource, action, description }) => ({ key, resource, action, description })),
+        skipDuplicates: true,
+      });
       const permissionRows = await tx.permission.findMany({ select: { id: true, key: true } });
       const permissionIdByKey = new Map(permissionRows.map((row) => [row.key, row.id]));
 
-      const timezone = input.organization.timezone ?? 'America/Sao_Paulo';
+      const timezone = 'America/Sao_Paulo';
+      let slug = slugify(input.name);
+      if (await tx.organization.findUnique({ where: { slug }, select: { id: true } })) {
+        slug = `${slug}-${randomBytes(3).toString('hex')}`;
+      }
       const organization = await tx.organization.create({
-        data: {
-          name: input.organization.name,
-          slug: input.organization.slug,
-          legalName: input.organization.legalName ?? null,
-          document: input.organization.document ?? null,
-          timezone,
-          status: 'ACTIVE',
-        },
+        data: { name: input.name, slug, timezone, status: 'ACTIVE' },
       });
       const organizationId = organization.id;
 
@@ -99,9 +73,9 @@ export class OnboardingService {
       const unit = await tx.unit.create({
         data: {
           organizationId,
-          name: input.unit?.name ?? input.organization.name,
-          slug: input.unit?.slug ?? 'principal',
-          timezone: input.unit?.timezone ?? timezone,
+          name: input.name,
+          slug: 'principal',
+          timezone,
           isDefault: true,
           isActive: true,
         },
@@ -148,15 +122,15 @@ export class OnboardingService {
         }),
       });
 
-      const account = await findOrCreateAccount(tx, input.owner.email, passwordHash);
+      const account = await findOrCreateAccount(tx, email, null);
       const owner = await tx.user.create({
         data: {
           organizationId,
           roleId: roleIds.OWNER,
           accountId: account.id,
-          email: input.owner.email,
-          fullName: input.owner.fullName,
-          status: 'ACTIVE',
+          email,
+          fullName: input.ownerName,
+          status: 'INVITED',
           allUnitsAccess: true,
         },
       });
@@ -164,28 +138,19 @@ export class OnboardingService {
         data: { organizationId, userId: owner.id, unitId: unit.id, isDefault: true },
       });
 
-      return {
-        organizationId,
-        organizationSlug: organization.slug,
-        unitId: unit.id,
-        ownerUserId: owner.id,
-        roleIds,
-      };
+      return { organizationId, unitId: unit.id, ownerUserId: owner.id, accountId: account.id };
     });
 
     await this.audit.record({
       organizationId: result.organizationId,
       unitId: result.unitId,
-      actorUserId: result.ownerUserId,
+      actorUserId: null,
       action: 'organization.onboarded',
       resourceType: 'organization',
       resourceId: result.organizationId,
-      requestId: meta.requestId ?? null,
-      ipAddress: meta.ipAddress ?? null,
-      userAgent: meta.userAgent ?? null,
       metadata: { unitId: result.unitId, roles: [...SYSTEM_ROLE_CODES] },
     });
 
-    return result;
+    return { organizationId: result.organizationId, accountId: result.accountId, ownerUserId: result.ownerUserId };
   }
 }

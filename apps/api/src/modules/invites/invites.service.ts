@@ -19,12 +19,12 @@ export class InvitesService {
     private readonly audit: AuditService) {}
 
   /** Gera um link novo; os anteriores da mesma pessoa nesta academia deixam de valer. */
-  async create(accountId: string, organizationId: string): Promise<InviteLink> {
+  async create(accountId: string, organizationId: string, resetsPassword = false): Promise<InviteLink> {
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
     await this.prisma.$transaction([
       this.prisma.accountInvite.deleteMany({ where: { accountId, organizationId, usedAt: null } }),
-      this.prisma.accountInvite.create({ data: { tokenHash: hashToken(token), accountId, organizationId, expiresAt } }),
+      this.prisma.accountInvite.create({ data: { tokenHash: hashToken(token), accountId, organizationId, expiresAt, resetsPassword } }),
     ]);
     return { path: `/convite/${token}`, expiresAt: expiresAt.toISOString() };
   }
@@ -36,22 +36,23 @@ export class InvitesService {
     });
     if (!invite || invite.usedAt || invite.expiresAt <= new Date() || invite.organization.deletedAt) throw invalidInvite();
     const user = await this.prisma.user.findFirst({
-      where: { accountId: invite.accountId, organizationId: invite.organizationId, deletedAt: null, status: 'INVITED' },
-      select: { id: true },
+      where: { accountId: invite.accountId, organizationId: invite.organizationId, deletedAt: null,
+        ...(invite.resetsPassword ? {} : { status: 'INVITED' as const }) },
+      select: { id: true, status: true },
     });
     if (!user) throw invalidInvite();
-    return { invite, userId: user.id };
+    return { invite, userId: user.id, invited: user.status === 'INVITED' };
   }
 
   async info(token: string): Promise<InviteInfo> {
     const { invite } = await this.find(token);
     return { organizationName: invite.organization.name, email: invite.account.email,
-      needsNewPassword: invite.account.passwordHash === null };
+      needsNewPassword: invite.resetsPassword || invite.account.passwordHash === null };
   }
 
   async accept(token: string, password: string): Promise<void> {
-    const { invite, userId } = await this.find(token);
-    const current = invite.account.passwordHash;
+    const { invite, userId, invited } = await this.find(token);
+    const current = invite.resetsPassword ? null : invite.account.passwordHash;
     if (current && !(await this.passwords.verify(password, current))) {
       throw new ApiException(HttpStatus.UNAUTHORIZED, 'INVALID_CREDENTIALS', 'Senha incorreta.');
     }
@@ -61,12 +62,19 @@ export class InvitesService {
         where: { id: invite.id, usedAt: null }, data: { usedAt: new Date() },
       });
       if (used.count !== 1) throw invalidInvite();
-      if (passwordHash) {
+      if (passwordHash && invite.resetsPassword) {
+        const now = new Date();
+        await tx.account.update({ where: { id: invite.accountId }, data: { passwordHash, passwordChangedAt: now } });
+        // A senha é da conta: caem as sessões em todas as academias.
+        await tx.refreshToken.updateMany({ where: { user: { accountId: invite.accountId }, revokedAt: null }, data: { revokedAt: now } });
+      } else if (passwordHash) {
         const set = await tx.account.updateMany({ where: { id: invite.accountId, passwordHash: null }, data: { passwordHash } });
         // Outro convite definiu a senha neste meio-tempo: recomeça pedindo a senha atual.
         if (set.count !== 1) throw invalidInvite();
       }
-      await tx.user.update({ where: { organizationId_id: { organizationId: invite.organizationId, id: userId } }, data: { status: 'ACTIVE' } });
+      if (invited) {
+        await tx.user.update({ where: { organizationId_id: { organizationId: invite.organizationId, id: userId } }, data: { status: 'ACTIVE' } });
+      }
     });
     await this.audit.record({ organizationId: invite.organizationId, actorUserId: userId,
       action: 'user.invite_accepted', resourceType: 'user', resourceId: userId });

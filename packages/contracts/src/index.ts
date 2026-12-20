@@ -30,3 +30,4 @@ export * from './mannequin';
 export * from './team-chat';
 export * from './turnstile';
 export * from './whatsapp';
+export * from './platform';

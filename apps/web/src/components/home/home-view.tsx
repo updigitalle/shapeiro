@@ -7,6 +7,8 @@ import { ptBR } from '../../i18n';
 import { unitsApi } from '../../lib/api';
 import { homeApi } from '../../lib/api-home';
 import { financeApi } from '../../lib/api-ops';
+import { fillTemplate } from '../../lib/i18n-format';
+import { day, money } from '../platform/platform-parts';
 import { hasPermission } from '../../lib/permissions';
 import { useApiResource } from '../../lib/use-api-resource';
 import { AcademyContactDrawer } from '../admin/academy-contact-drawer';
@@ -42,6 +44,10 @@ export function HomeView() {
   const unitsLoader = useCallback((s?: AbortSignal) => unitsApi.list(s), []);
   const units = useApiResource(unitsLoader, [refreshTick], canUnits);
 
+  const noticeLoader = useCallback((s?: AbortSignal) => homeApi.billingNotice(s), []);
+  const billing = useApiResource(noticeLoader, [refreshTick], user?.role.code === 'OWNER');
+  const overdue = billing.data?.overdue;
+
   const tz = home.data?.timezone ?? user?.organization.timezone ?? 'America/Sao_Paulo';
   const first = (user?.displayName || user?.fullName || '').split(/\s+/)[0] ?? '';
   const dateLine = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
@@ -68,6 +74,11 @@ export function HomeView() {
         </h1>
       </header>
 
+      {overdue && (
+        <p role="alert" data-testid="billing-notice" className="rounded-[22px] border border-[var(--shapeiro-accent)] bg-[var(--shapeiro-accent-bg)] px-4 py-3 text-[14px] text-[var(--shapeiro-ink)]">
+          {fillTemplate(ptBR.platform.ownerNotice, { price: money(overdue.amountCents), date: day(overdue.dueDate) })}
+        </p>
+      )}
       {notice && <AdminNoticeCard message={notice} onDismiss={() => setNotice(null)} />}
       {home.error && <AdminErrorState error={home.error} onRetry={() => void home.reload()} />}
       {!d && !home.error && <AdminLoadingState />}

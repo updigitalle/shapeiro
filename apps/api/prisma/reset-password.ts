@@ -42,7 +42,7 @@ async function main(): Promise<void> {
   }
   const prisma = new PrismaClient();
   try {
-    const users = await prisma.user.findMany({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, organizationId: true, fullName: true } });
+    const users = await prisma.user.findMany({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, accountId: true, organizationId: true, fullName: true } });
     if (users.length !== 1) {
       console.error(users.length === 0 ? 'Ninguém da equipe tem esse e-mail.' : 'Mais de uma conta com esse e-mail; nada foi alterado.');
       process.exit(1);
@@ -68,8 +68,8 @@ async function main(): Promise<void> {
     const user = users[0]!;
     const now = new Date();
     await prisma.$transaction([
-      prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(password, rounds), passwordChangedAt: now } }),
-      prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: now } }),
+      prisma.account.update({ where: { id: user.accountId }, data: { passwordHash: await bcrypt.hash(password, rounds), passwordChangedAt: now } }),
+      prisma.refreshToken.updateMany({ where: { user: { accountId: user.accountId }, revokedAt: null }, data: { revokedAt: now } }),
       prisma.auditLog.create({
         data: { organizationId: user.organizationId, action: 'user.password_reset_cli', resourceType: 'user', resourceId: user.id, metadata: { via: 'servidor' } },
       }),

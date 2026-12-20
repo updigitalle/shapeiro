@@ -4,8 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { businessDateOf } from '../src/common/utils/business-time';
 import {
   createPhase0TestContext, loginAs, PHASE0_TEST_ALLOWED_ORIGIN, PHASE0_TEST_PASSWORD,
-  type Phase0TestContext, removeOperationalData, teardownPhase0TestContext,
-} from './helpers/phase0-test-harness';
+  type Phase0TestContext, removeOperationalData, teardownPhase0TestContext, createTestUser } from './helpers/phase0-test-harness';
 
 /** Reforma — início por função: cada perfil recebe só os blocos que pode ver, com números reais. */
 describe('Início da equipe (HOME-01..HOME-05)', () => {
@@ -34,10 +33,10 @@ describe('Início da equipe (HOME-01..HOME-05)', () => {
     const perms = await ctx.prisma.permission.findMany({ where: { key: { in: [...permissions] } } });
     if (perms.length) await ctx.prisma.rolePermission.createMany({ data: perms.map((p) => ({ organizationId, roleId: role.id, permissionId: p.id })) });
     const email = `${code.toLowerCase()}.${ctx.fixtures.runId}@home.test`;
-    const user = await ctx.prisma.user.create({ data: {
+    const user = await createTestUser(ctx.prisma, {
       organizationId, roleId: role.id, email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD),
       fullName: `Usuário ${code}`, status: 'ACTIVE', allUnitsAccess: true,
-    } });
+    });
     created.userIds.push(user.id); created.roleIds.push(role.id);
     return (await loginAs(ctx.httpServer, { email, password: PHASE0_TEST_PASSWORD })).accessToken;
   }

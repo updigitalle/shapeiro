@@ -57,8 +57,9 @@ interface HydratedRoleRecord {
 interface HydratedUserRecord {
   id: string;
   organizationId: string;
+  accountId: string;
   email: string;
-  passwordHash: string;
+  account: { passwordHash: string | null };
   fullName: string;
   displayName: string | null;
   avatarUrl: string | null;
@@ -107,6 +108,7 @@ interface HydratedUserRecord {
 }
 
 const USER_SESSION_INCLUDE = {
+  account: { select: { passwordHash: true } },
   role: {
     include: {
       rolePermissions: {
@@ -179,7 +181,7 @@ export class AuthService {
 
     const users = (await this.prisma.user.findMany({
       where: {
-        email,
+        account: { email },
         deletedAt: null,
         organization: {
           deletedAt: null,
@@ -202,7 +204,7 @@ export class AuthService {
     const user = users[0]!;
     const passwordMatches = await this.passwordService.verify(
       input.password,
-      user.passwordHash,
+      user.account.passwordHash ?? '',
     );
 
     if (
@@ -739,17 +741,22 @@ export class AuthService {
    */
   async changeOwnPassword(user: AuthenticatedUser, input: ChangeOwnPasswordInput, meta: AuthRequestMeta = {}): Promise<void> {
     const row = await this.prisma.user.findFirst({
-      where: { id: user.userId, organizationId: user.organizationId, deletedAt: null }, select: { passwordHash: true },
+      where: { id: user.userId, organizationId: user.organizationId, deletedAt: null }, select: { accountId: true, account: { select: { passwordHash: true } } },
     });
     if (!row) throw new ApiException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Sessão autenticada não encontrada.');
-    if (!(await this.passwordService.verify(input.currentPassword, row.passwordHash))) {
+    if (!(await this.passwordService.verify(input.currentPassword, row.account.passwordHash ?? ''))) {
       throw new ApiException(HttpStatus.BAD_REQUEST, 'VALIDATION_ERROR', 'A senha atual não confere.',
         [{ field: 'currentPassword', code: 'wrong_password', message: 'A senha atual não confere.' }]);
     }
     const now = new Date();
     const passwordHash = await this.passwordService.hash(input.newPassword);
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: user.userId }, data: { passwordHash, passwordChangedAt: now } }),
+      this.prisma.account.update({ where: { id: row.accountId }, data: { passwordHash, passwordChangedAt: now } }),
+      // A senha é da conta: caem as outras sessões em todas as academias.
+      this.prisma.refreshToken.updateMany({
+        where: { user: { accountId: row.accountId }, familyId: { not: user.sessionFamilyId }, revokedAt: null },
+        data: { revokedAt: now },
+      }),
       this.prisma.refreshToken.updateMany({
         where: { organizationId: user.organizationId, userId: user.userId, revokedAt: null, NOT: { familyId: user.sessionFamilyId } },
         data: { revokedAt: now },

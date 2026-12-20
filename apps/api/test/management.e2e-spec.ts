@@ -40,9 +40,9 @@ describe('Fase 0 — Gestão central com banco real', () => {
     expect(userResponse.body.unitIds).toEqual([ctx.fixtures.orgA.unitA1Id]);
     expect(JSON.stringify(userResponse.body)).not.toContain('passwordHash');
 
-    const saved = await ctx.prisma.user.findFirst({ where: { organizationId: ctx.fixtures.orgA.id, id: userId } });
+    const saved = await ctx.prisma.user.findFirst({ where: { organizationId: ctx.fixtures.orgA.id, id: userId }, include: { account: true } });
     expect(saved?.email).toBe(email);
-    expect(saved?.passwordHash).not.toBe('TestPass!Phase0');
+    expect(saved?.account.passwordHash).not.toBe('TestPass!Phase0');
 
     const usersB = await request(ctx.httpServer)
       .get('/api/v1/users')

@@ -26,6 +26,7 @@ function setup(existingOrganizations: number) {
     role: { create: vi.fn(async (_args: { data: Record<string, unknown> }) => ({ id: id('role') })) },
     rolePermission: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     organizationModule: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    account: { upsert: vi.fn().mockResolvedValue({ id: 'acc_1' }) },
     user: { create: vi.fn().mockResolvedValue({ id: 'user_1' }) },
     userUnitAccess: { create: vi.fn().mockResolvedValue({}) },
   };
@@ -78,7 +79,8 @@ describe('OnboardingService — BUSINESS-RULES §1', () => {
     expect(modules.find((m) => m.moduleKey === 'crossfit')?.enabled).toBe(false);
 
     expect(tx.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({
-      roleId: result.roleIds.OWNER, email: 'dona@x.com', passwordHash: 'hashed', allUnitsAccess: true, status: 'ACTIVE' }) });
+      roleId: result.roleIds.OWNER, email: 'dona@x.com', accountId: 'acc_1', allUnitsAccess: true, status: 'ACTIVE' }) });
+    expect(tx.account.upsert).toHaveBeenCalledWith(expect.objectContaining({ create: { email: 'dona@x.com', passwordHash: 'hashed' } }));
     expect(tx.userUnitAccess.create).toHaveBeenCalledWith({ data: expect.objectContaining({ unitId: 'unit_1', isDefault: true }) });
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'organization.onboarded', organizationId: 'org_1' }));
     expect(JSON.stringify(audit.record.mock.calls)).not.toContain('SenhaForte');

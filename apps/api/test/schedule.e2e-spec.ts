@@ -7,8 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addDays, businessDateOf, businessDateToDateColumn } from '../src/common/utils/business-time';
 import {
   createPhase0TestContext, loginAs, PHASE0_TEST_ALLOWED_ORIGIN, PHASE0_TEST_PASSWORD,
-  type Phase0TestContext, removeOperationalData, teardownPhase0TestContext,
-} from './helpers/phase0-test-harness';
+  type Phase0TestContext, removeOperationalData, teardownPhase0TestContext, createTestUser } from './helpers/phase0-test-harness';
 
 /** Reforma — agenda de aulas: professor habilitado, choque de horário, vagas, plano e presença. */
 describe('Agenda de aulas (SCH-01..SCH-07)', () => {
@@ -42,11 +41,11 @@ describe('Agenda de aulas (SCH-01..SCH-07)', () => {
     const perms = await ctx.prisma.permission.findMany({ where: { key: { in: [...permissions] } } });
     await ctx.prisma.rolePermission.createMany({ data: perms.map((p) => ({ organizationId: orgId, roleId: role.id, permissionId: p.id })) });
     const email = `${key.toLowerCase()}.${ctx.fixtures.runId}@agenda.test`;
-    const user = await ctx.prisma.user.create({ data: {
+    const user = await createTestUser(ctx.prisma, {
       organizationId: orgId, roleId: role.id, email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD),
       fullName: `Usuário ${key}`, status: 'ACTIVE', allUnitsAccess: true,
       ...(staff ? { specialties: staff.specialties as never, crefNumber: staff.crefNumber } : {}),
-    } });
+    });
     created.userIds.push(user.id); created.roleIds.push(role.id);
     userIds[key] = user.id;
     tokens[key] = (await loginAs(ctx.httpServer, { email, password: PHASE0_TEST_PASSWORD })).accessToken;

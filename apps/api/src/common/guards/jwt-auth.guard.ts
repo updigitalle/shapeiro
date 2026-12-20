@@ -81,6 +81,7 @@ export class JwtAuthGuard implements CanActivate {
         deletedAt: null,
       },
       include: {
+        account: { select: { passwordChangedAt: true } },
         organization: {
           select: { id: true, status: true, deletedAt: true },
         },
@@ -126,9 +127,9 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     if (
-      user.passwordChangedAt &&
+      user.account.passwordChangedAt &&
       typeof payload.iat === 'number' &&
-      payload.iat * 1000 < user.passwordChangedAt.getTime()
+      payload.iat * 1000 < user.account.passwordChangedAt.getTime()
     ) {
       throw new ApiException(
         HttpStatus.UNAUTHORIZED,

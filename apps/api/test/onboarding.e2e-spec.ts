@@ -48,6 +48,7 @@ describe('Primeiro acesso — §1 (BR-01-*)', () => {
         await ctx.prisma.refreshToken.deleteMany({ where });
         await ctx.prisma.userUnitAccess.deleteMany({ where });
         await ctx.prisma.user.deleteMany({ where });
+        await ctx.prisma.account.deleteMany({ where: { users: { none: {} } } });
         await ctx.prisma.rolePermission.deleteMany({ where });
         await ctx.prisma.role.deleteMany({ where });
         await ctx.prisma.unit.deleteMany({ where });
@@ -124,10 +125,10 @@ describe('Primeiro acesso — §1 (BR-01-*)', () => {
       expect(modules.find((m) => m.moduleKey === item.key)?.enabled).toBe(item.required || item.defaultEnabled);
     }
 
-    const owners = await ctx.prisma.user.findMany({ where: { organizationId }, include: { role: true, unitAccesses: true } });
+    const owners = await ctx.prisma.user.findMany({ where: { organizationId }, include: { role: true, unitAccesses: true, account: true } });
     expect(owners).toHaveLength(1);
     expect(owners[0]!.role.code).toBe('OWNER');
-    expect(owners[0]!.passwordHash).not.toContain('DonoForte');
+    expect(owners[0]!.account.passwordHash).not.toContain('DonoForte');
     expect(owners[0]!.unitAccesses).toHaveLength(1);
 
     const audit = await ctx.prisma.auditLog.findFirst({ where: { organizationId, action: 'organization.onboarded' } });

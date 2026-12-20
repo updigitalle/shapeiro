@@ -5,8 +5,7 @@ import { addDays, businessDateOf } from '../src/common/utils/business-time';
 import { AutomationsService } from '../src/modules/whatsapp/automations.service';
 import { SimulatedTransport, WaTransport, phoneVariants } from '../src/modules/whatsapp/whatsapp-transport';
 import {
-  createPhase0TestContext, loginAs, PHASE0_TEST_ALLOWED_ORIGIN, PHASE0_TEST_PASSWORD, type Phase0TestContext, removeOperationalData, teardownPhase0TestContext,
-} from './helpers/phase0-test-harness';
+  createPhase0TestContext, loginAs, PHASE0_TEST_ALLOWED_ORIGIN, PHASE0_TEST_PASSWORD, type Phase0TestContext, removeOperationalData, teardownPhase0TestContext, createTestUser } from './helpers/phase0-test-harness';
 
 const DAY = 86_400_000;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -39,7 +38,7 @@ describe('WhatsApp e contatos (ADR-029)', () => {
     const perms = await ctx.prisma.permission.findMany({ where: { key: { in: [...permissions] } } });
     await ctx.prisma.rolePermission.createMany({ data: perms.map((p) => ({ organizationId, roleId: role.id, permissionId: p.id })) });
     const email = `${code.toLowerCase()}.${ctx.fixtures.runId}@wa.test`;
-    const user = await ctx.prisma.user.create({ data: { organizationId, roleId: role.id, email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD), fullName: `Pessoa ${code}`, status: 'ACTIVE', allUnitsAccess: true } });
+    const user = await createTestUser(ctx.prisma, { organizationId, roleId: role.id, email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD), fullName: `Pessoa ${code}`, status: 'ACTIVE', allUnitsAccess: true });
     created.userIds.push(user.id); created.roleIds.push(role.id);
     return (await loginAs(ctx.httpServer, { email, password: PHASE0_TEST_PASSWORD })).accessToken;
   }

@@ -7,8 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { importExerciseCatalog, readCatalog } from '../src/modules/exercises/exercise-catalog';
 import {
   createPhase0TestContext, loginAs, PHASE0_TEST_ALLOWED_ORIGIN, PHASE0_TEST_PASSWORD,
-  type Phase0TestContext, removeOperationalData, teardownPhase0TestContext,
-} from './helpers/phase0-test-harness';
+  type Phase0TestContext, removeOperationalData, teardownPhase0TestContext, createTestUser } from './helpers/phase0-test-harness';
 
 /** Fase 3 — montagem de treino contra a API real e o PostgreSQL de teste. */
 describe('Montagem de treino (WK-01..WK-07)', () => {
@@ -41,10 +40,10 @@ describe('Montagem de treino (WK-01..WK-07)', () => {
     const perms = await ctx.prisma.permission.findMany({ where: { key: { in: [...permissions] } } });
     await ctx.prisma.rolePermission.createMany({ data: perms.map((p) => ({ organizationId, roleId: role.id, permissionId: p.id })) });
     const email = `${code.toLowerCase()}.${ctx.fixtures.runId}@workouts.test`;
-    const user = await ctx.prisma.user.create({ data: {
+    const user = await createTestUser(ctx.prisma, {
       organizationId, roleId: role.id, email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD),
       fullName: `Usuário ${code}`, status: 'ACTIVE', allUnitsAccess: true,
-    } });
+    });
     created.userIds.push(user.id); created.roleIds.push(role.id);
     return (await loginAs(ctx.httpServer, { email, password: PHASE0_TEST_PASSWORD })).accessToken;
   }
@@ -241,10 +240,10 @@ describe('Montagem de treino (WK-01..WK-07)', () => {
       created.roleIds.push(role.id);
     }
     const email = `wod.${ctx.fixtures.runId}@workouts.test`;
-    const user = await ctx.prisma.user.create({ data: {
+    const user = await createTestUser(ctx.prisma, {
       organizationId, roleId: role.id, email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD),
       fullName: 'Professor CrossFit', status: 'ACTIVE', allUnitsAccess: true, specialties: ['CROSSFIT'],
-    } });
+    });
     created.userIds.push(user.id);
     const login = await loginAs(ctx.httpServer, { email, password: PHASE0_TEST_PASSWORD });
     expect((login.body as { user: { trainingAreas: unknown } }).user.trainingAreas).toEqual({ workouts: false, crossfit: true });
@@ -269,10 +268,10 @@ describe('Montagem de treino (WK-01..WK-07)', () => {
     }
     const professor = async (name: string) => {
       const email = `${name}.${ctx.fixtures.runId}@workouts.test`;
-      const user = await ctx.prisma.user.create({ data: {
+      const user = await createTestUser(ctx.prisma, {
         organizationId, roleId: role.id, email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD),
         fullName: `Prof ${name}`, status: 'ACTIVE', allUnitsAccess: true, specialties: ['STRENGTH'],
-      } });
+      });
       created.userIds.push(user.id);
       return (await loginAs(ctx.httpServer, { email, password: PHASE0_TEST_PASSWORD })).accessToken;
     };

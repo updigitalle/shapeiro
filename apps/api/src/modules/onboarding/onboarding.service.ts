@@ -11,6 +11,7 @@ import {
 import { ApiException } from '../../common/exceptions/api.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { findOrCreateAccount } from '../auth/accounts';
 import { PasswordService } from '../auth/password.service';
 import type { OnboardingRequest, OnboardingStatus } from './onboarding.schema';
 
@@ -147,12 +148,13 @@ export class OnboardingService {
         }),
       });
 
+      const account = await findOrCreateAccount(tx, input.owner.email, passwordHash);
       const owner = await tx.user.create({
         data: {
           organizationId,
           roleId: roleIds.OWNER,
+          accountId: account.id,
           email: input.owner.email,
-          passwordHash,
           fullName: input.owner.fullName,
           status: 'ACTIVE',
           allUnitsAccess: true,

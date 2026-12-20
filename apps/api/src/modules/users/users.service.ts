@@ -5,6 +5,7 @@ import { assertKeepsActiveOwner } from '../../common/utils/owner-guard';
 import { assertCanGrantPermissions, assertCanGrantUnits } from '../../common/utils/privilege';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { findOrCreateAccount } from '../auth/accounts';
 import { PasswordService } from '../auth/password.service';
 import type { CreateUserBody, UpdateUserBody } from '@shapeiro/contracts';
 
@@ -70,7 +71,8 @@ export class UsersService {
     await this.validateReferences(organizationId, actor, input.roleId, input.unitIds);
     const passwordHash = await this.passwords.hash(input.password);
     const row = await this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({ data: { organizationId, email, passwordHash,
+      const account = await findOrCreateAccount(tx, email, passwordHash);
+      const user = await tx.user.create({ data: { organizationId, accountId: account.id, email,
         fullName: input.fullName, displayName: input.displayName ?? null,
         phone: input.phone ?? null, avatarUrl: input.avatarUrl ?? null,
         locale: input.locale ?? 'pt-BR', roleId: input.roleId,
@@ -107,6 +109,13 @@ export class UsersService {
       const duplicate = await this.prisma.user.findFirst({ where: { organizationId, email, id: { not: id } }, select: { id: true } });
       if (duplicate) throw new ApiException(HttpStatus.CONFLICT, 'CONFLICT', 'E-mail já cadastrado nesta organização.');
     }
+    const emailChanged = Boolean(email && email !== existing.email);
+    // Senha e e-mail são da conta: com acesso a outra academia, só a própria pessoa mexe.
+    if (input.password || emailChanged) {
+      const elsewhere = await this.prisma.user.count({ where: { accountId: existing.accountId, organizationId: { not: organizationId }, deletedAt: null } });
+      const taken = emailChanged && await this.prisma.account.findUnique({ where: { email }, select: { id: true } });
+      if (elsewhere > 0 || taken) throw new ApiException(HttpStatus.CONFLICT, 'CONFLICT', 'Este acesso é usado em outra academia e não pode ser alterado aqui.');
+    }
     const passwordHash = input.password ? await this.passwords.hash(input.password) : undefined;
     const row = await this.prisma.$transaction(async (tx) => {
       // §15: nunca deixar a academia sem OWNER ativo (trava a organização)
@@ -127,6 +136,9 @@ export class UsersService {
         ...('allUnitsAccess' in input ? { allUnitsAccess: input.allUnitsAccess } : {}),
         ...(input.specialties ? { specialties: input.specialties } : {}),
         ...('crefNumber' in input ? { crefNumber: input.crefNumber ?? null } : {}),
+      } });
+      if (passwordHash || emailChanged) await tx.account.update({ where: { id: existing.accountId }, data: {
+        ...(emailChanged ? { email } : {}),
         ...(passwordHash ? { passwordHash, passwordChangedAt: new Date() } : {}),
       } });
       if (input.unitIds) {

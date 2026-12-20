@@ -3,7 +3,8 @@ import type { Server } from 'node:http';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { MODULE_CATALOG, PERMISSION_CATALOG, PERMISSIONS, type PermissionKey } from '@shapeiro/contracts';
-import type { ModuleKey } from '@prisma/client';
+import type { ModuleKey, Prisma } from '@prisma/client';
+import { findOrCreateAccount } from '../../src/modules/auth/accounts';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/main';
@@ -157,6 +158,15 @@ function defaultModules(organizationId: string) {
     .map((m) => ({ organizationId, moduleKey: m.key as ModuleKey, enabled: true }));
 }
 
+/** Cria a conta (se faltar) e o usuário da academia. */
+export async function createTestUser(
+  prisma: PrismaService,
+  { passwordHash, ...data }: Omit<Prisma.UserUncheckedCreateInput, 'accountId'> & { passwordHash: string },
+) {
+  const account = await findOrCreateAccount(prisma, data.email, passwordHash);
+  return prisma.user.create({ data: { ...data, accountId: account.id } });
+}
+
 export async function seedPhase0Fixtures(
   prisma: PrismaService,
   passwordService: PasswordService,
@@ -274,8 +284,7 @@ export async function seedPhase0Fixtures(
   const viewerAEmail = `viewer.a.${runId}@phase0.test`;
 
   const [adminA, staffA1, viewerA] = await Promise.all([
-    prisma.user.create({
-      data: {
+    createTestUser(prisma, {
         organizationId: orgA.id,
         roleId: roleAdminA.id,
         email: adminAEmail,
@@ -284,10 +293,8 @@ export async function seedPhase0Fixtures(
         displayName: 'Admin A',
         status: 'ACTIVE',
         allUnitsAccess: true,
-      },
     }),
-    prisma.user.create({
-      data: {
+    createTestUser(prisma, {
         organizationId: orgA.id,
         roleId: roleStaffA.id,
         email: staffA1Email,
@@ -296,10 +303,8 @@ export async function seedPhase0Fixtures(
         displayName: 'Staff A1',
         status: 'ACTIVE',
         allUnitsAccess: false,
-      },
     }),
-    prisma.user.create({
-      data: {
+    createTestUser(prisma, {
         organizationId: orgA.id,
         roleId: roleViewerA.id,
         email: viewerAEmail,
@@ -308,7 +313,6 @@ export async function seedPhase0Fixtures(
         displayName: 'Viewer A',
         status: 'ACTIVE',
         allUnitsAccess: true,
-      },
     }),
   ]);
 
@@ -362,8 +366,7 @@ export async function seedPhase0Fixtures(
   });
 
   const adminBEmail = `admin.b.${runId}@phase0.test`;
-  const adminB = await prisma.user.create({
-    data: {
+  const adminB = await createTestUser(prisma, {
       organizationId: orgB.id,
       roleId: roleAdminB.id,
       email: adminBEmail,
@@ -372,7 +375,6 @@ export async function seedPhase0Fixtures(
       displayName: 'Admin B',
       status: 'ACTIVE',
       allUnitsAccess: true,
-    },
   });
 
   return {
@@ -472,6 +474,7 @@ export async function teardownPhase0TestContext(ctx: Phase0TestContext): Promise
     await ctx.prisma.user.deleteMany({
       where: { organizationId: { in: orgIds } },
     });
+    await ctx.prisma.account.deleteMany({ where: { users: { none: {} } } });
     await ctx.prisma.rolePermission.deleteMany({
       where: { organizationId: { in: orgIds } },
     });

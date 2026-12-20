@@ -4,8 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CheckinCodeService } from '../src/modules/member-app/checkin-code.service';
 import { TurnstileBridgeService } from '../src/modules/turnstile/turnstile-bridge.service';
 import {
-  createPhase0TestContext, loginAs, PHASE0_TEST_ALLOWED_ORIGIN, PHASE0_TEST_PASSWORD, type Phase0TestContext, removeOperationalData, teardownPhase0TestContext,
-} from './helpers/phase0-test-harness';
+  createPhase0TestContext, loginAs, PHASE0_TEST_ALLOWED_ORIGIN, PHASE0_TEST_PASSWORD, type Phase0TestContext, removeOperationalData, teardownPhase0TestContext, createTestUser } from './helpers/phase0-test-harness';
 
 const DAY = 86_400_000;
 
@@ -39,7 +38,7 @@ describe('Catraca no check-in (ADR-028)', () => {
     const perms = await ctx.prisma.permission.findMany({ where: { key: { in: [...permissions] } } });
     await ctx.prisma.rolePermission.createMany({ data: perms.map((p) => ({ organizationId, roleId: role.id, permissionId: p.id })) });
     const email = `${code.toLowerCase()}.${ctx.fixtures.runId}@catraca.test`;
-    const user = await ctx.prisma.user.create({ data: { organizationId, roleId: role.id, email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD), fullName: `Pessoa ${code}`, status: 'ACTIVE', allUnitsAccess: true } });
+    const user = await createTestUser(ctx.prisma, { organizationId, roleId: role.id, email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD), fullName: `Pessoa ${code}`, status: 'ACTIVE', allUnitsAccess: true });
     created.userIds.push(user.id); created.roleIds.push(role.id);
     return { id: user.id, token: (await loginAs(ctx.httpServer, { email, password: PHASE0_TEST_PASSWORD })).accessToken };
   }

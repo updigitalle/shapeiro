@@ -7,8 +7,7 @@ import {
   PHASE0_TEST_ALLOWED_ORIGIN,
   PHASE0_TEST_PASSWORD,
   type Phase0TestContext,
-  teardownPhase0TestContext,
-} from './helpers/phase0-test-harness';
+  teardownPhase0TestContext, createTestUser } from './helpers/phase0-test-harness';
 
 /**
  * BUSINESS-RULES.md §2 (unidade principal + aviso de login) e §15 (nunca zero OWNER ativo)
@@ -147,9 +146,7 @@ describe('Regras de negócio — §2 unidade principal e §15 dono ativo (BR-02-
       const passwordHash = await ctx.passwordService.hash(PHASE0_TEST_PASSWORD);
       const createUser = async (label: string, roleId: string) => {
         const email = `${label}.${runId}@phase0.test`;
-        const user = await ctx.prisma.user.create({
-          data: { organizationId: orgId, roleId, email, passwordHash, fullName: label, status: 'ACTIVE', allUnitsAccess: true },
-        });
+        const user = await createTestUser(ctx.prisma, { organizationId: orgId, roleId, email, passwordHash, fullName: label, status: 'ACTIVE', allUnitsAccess: true });
         return { id: user.id, email, password: PHASE0_TEST_PASSWORD };
       };
       owner1 = await createUser('owner1', ownerRoleId);

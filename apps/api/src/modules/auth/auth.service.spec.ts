@@ -40,8 +40,9 @@ function createHydratedUser(params: {
   return {
     id: params.id ?? 'usr_admin_a',
     organizationId,
+    accountId: 'acc_1',
     email: params.email ?? 'admin@orga.local',
-    passwordHash: params.passwordHash,
+    account: { passwordHash: params.passwordHash },
     fullName: 'Ana Gestora',
     displayName: 'Ana',
     avatarUrl: null,

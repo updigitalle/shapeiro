@@ -8,7 +8,7 @@ import { DEFAULT_ROLE_PERMISSIONS } from '@shapeiro/contracts';
 import { PasswordService } from '../src/modules/auth/password.service';
 import { importExerciseCatalog } from '../src/modules/exercises/exercise-catalog';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { removeOperationalData, seedPhase0Fixtures, type Phase0Fixtures } from './helpers/phase0-test-harness';
+import { removeOperationalData, seedPhase0Fixtures, type Phase0Fixtures, createTestUser } from './helpers/phase0-test-harness';
 
 const root = process.cwd();
 const apiPort = 3303;
@@ -83,9 +83,7 @@ async function seedOwner(prisma: PrismaService, fixtures: Phase0Fixtures): Promi
   });
   const email = `owner.a.${fixtures.runId}@phase0.test`;
   const passwordHash = await new PasswordService().hash(fixtures.orgA.adminA.password);
-  await prisma.user.create({
-    data: { organizationId: orgId, roleId: role.id, email, passwordHash, fullName: 'Dono Tenant A', status: 'ACTIVE', allUnitsAccess: true },
-  });
+  await createTestUser(prisma, { organizationId: orgId, roleId: role.id, email, passwordHash, fullName: 'Dono Tenant A', status: 'ACTIVE', allUnitsAccess: true });
   return { email };
 }
 

@@ -10,12 +10,13 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
-import type { LoginRequest, SessionUser } from '@shapeiro/contracts';
+import type { AcademyChoice, LoginRequest, SessionUser } from '@shapeiro/contracts';
 import { authApi } from '../lib/api';
 import {
   clearClientAuthState,
   ShapeiroApiError,
   setActiveUnitHeader,
+  setSessionOrganization,
   subscribeToAuthRefresh,
   subscribeToUnauthorized,
 } from '../lib/api-client';
@@ -30,7 +31,9 @@ interface SessionContextValue {
   user: SessionUser | null;
   activeUnitId: string | null;
   error: ShapeiroApiError | null;
-  login: (input: LoginRequest) => Promise<SessionUser>;
+  /** Devolve a escolha pendente quando a conta está em mais de uma academia. */
+  login: (input: LoginRequest) => Promise<AcademyChoice | null>;
+  chooseAcademy: (selectionToken: string, academyId: string) => Promise<void>;
   logout: () => Promise<void>;
   /** `silent: true` atualiza a sessão sem trocar o shell para o estado de carregamento. */
   refreshSession: (options?: { silent?: boolean }) => Promise<SessionUser | null>;
@@ -78,6 +81,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const applyAuthenticatedUser = useCallback(
     (nextUser: SessionUser) => {
       const nextUnitId = resolveActiveUnitId(nextUser);
+      setSessionOrganization(nextUser.organization.id);
       setUser(nextUser);
       setActiveUnitId(nextUnitId);
       setActiveUnitHeader(nextUnitId);
@@ -156,11 +160,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refreshSession]);
 
   const login = useCallback(
-    async (input: LoginRequest): Promise<SessionUser> => {
+    async (input: LoginRequest): Promise<AcademyChoice | null> => {
       const response = await authApi.login(input);
+      if ('choose' in response) return response;
       hydrationStartedRef.current = true;
       applyAuthenticatedUser(response.user);
-      return response.user;
+      return null;
+    },
+    [applyAuthenticatedUser],
+  );
+
+  const chooseAcademy = useCallback(
+    async (selectionToken: string, academyId: string) => {
+      const response = await authApi.selectAcademy({ selectionToken, academyId });
+      hydrationStartedRef.current = true;
+      applyAuthenticatedUser(response.user);
     },
     [applyAuthenticatedUser],
   );
@@ -196,6 +210,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       activeUnitId,
       error,
       login,
+      chooseAcademy,
       logout,
       refreshSession,
       switchUnit,
@@ -207,6 +222,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       activeUnitId,
       error,
       login,
+      chooseAcademy,
       logout,
       refreshSession,
       switchUnit,

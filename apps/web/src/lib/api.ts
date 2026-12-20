@@ -1,5 +1,12 @@
 import type { ChangeOwnPasswordInput } from '@shapeiro/contracts';
 import {
+  LoginResultSchema,
+  MyAcademiesResponseSchema,
+  type LoginResult,
+  type MyAcademiesResponse,
+  type SelectAcademyInput,
+} from '@shapeiro/contracts';
+import {
   AuditLogListResponseSchema,
   HealthCheckResponseSchema,
   RoleSchema,
@@ -55,15 +62,31 @@ export const authApi = {
     await apiRequest<void>('/auth/password', { method: 'POST', body: input });
   },
 
-  async login(input: LoginRequest): Promise<LoginResponse> {
+  /** Devolve a sessão, ou a lista de academias quando a conta está em mais de uma. */
+  async login(input: LoginRequest): Promise<LoginResult> {
     const raw = await apiRequest<unknown>('/auth/login', {
       method: 'POST',
       body: input,
       skipAuthRefresh: true,
     });
+    const parsed = LoginResultSchema.parse(raw);
+    if (!('choose' in parsed)) setAccessToken(parsed.tokens.accessToken);
+    return parsed;
+  },
+
+  async selectAcademy(input: SelectAcademyInput): Promise<LoginResponse> {
+    const raw = await apiRequest<unknown>('/auth/select', { method: 'POST', body: input, skipAuthRefresh: true });
     const parsed = LoginResponseSchema.parse(raw);
     setAccessToken(parsed.tokens.accessToken);
     return parsed;
+  },
+
+  async myAcademies(signal?: AbortSignal): Promise<MyAcademiesResponse> {
+    return MyAcademiesResponseSchema.parse(await apiRequest<unknown>('/auth/organizations', { method: 'GET', signal }));
+  },
+
+  async switchAcademy(academyId: string): Promise<void> {
+    await apiRequest<unknown>('/auth/switch', { method: 'POST', body: { academyId } });
   },
 
   async refresh(): Promise<RefreshTokenResponse | null> {

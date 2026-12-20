@@ -60,6 +60,8 @@ type UnauthorizedListener = () => void;
 
 let inMemoryAccessToken: string | null = null;
 let inMemoryUnitId: string | null = null;
+let sessionOrganizationId: string | null = null;
+let academyChanged = false;
 let inflightRefresh: Promise<RefreshTokenResponse | null> | null = null;
 
 const refreshListeners = new Set<RefreshListener>();
@@ -79,6 +81,12 @@ export function setActiveUnitHeader(unitId: string | null) {
 
 export function getActiveUnitHeader(): string | null {
   return inMemoryUnitId;
+}
+
+/** Academia que esta aba está mostrando. */
+export function setSessionOrganization(organizationId: string | null) {
+  sessionOrganizationId = organizationId;
+  academyChanged = false;
 }
 
 export function clearClientAuthState() {
@@ -183,6 +191,17 @@ export async function performTokenRefresh(): Promise<RefreshTokenResponse | null
       }
 
       const payload = await parseJsonSafely(response);
+
+      // O cookie é um só por navegador: se outra aba trocou de academia, nada desta aba
+      // pode seguir com o token novo. Recarrega para mostrar a academia certa.
+      const nextOrganization = (payload as { user?: { organization?: { id?: string } } } | null)?.user?.organization?.id;
+      if (sessionOrganizationId && nextOrganization && nextOrganization !== sessionOrganizationId) {
+        academyChanged = true;
+        clearClientAuthState();
+        window.location.assign('/admin');
+        return null;
+      }
+
       const parsed = RefreshTokenResponseSchema.safeParse(payload);
       if (parsed.success) {
         setAccessToken(parsed.data.tokens.accessToken);
@@ -260,6 +279,9 @@ export async function apiRequest<T>(
 
   if (response.status === 401 && !options.skipAuthRefresh) {
     const refreshed = await performTokenRefresh();
+    if (academyChanged) {
+      throw toShapeiroApiError(401, null, path);
+    }
     if (refreshed || inMemoryAccessToken) {
       response = await executeFetch(path, options);
     }

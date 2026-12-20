@@ -60,6 +60,13 @@ export const ptBR = {
       'Recepção, mensalidades e caixa, treinos, avaliação física com manequim 3D, evolução dos alunos, CrossFit e app do aluno.',
     endpointLabel: 'Endpoint configurado',
   },
+  academies: {
+    title: 'Em qual academia?',
+    subtitle: 'Seu acesso vale para mais de uma. Escolha onde entrar agora.',
+    switchLabel: 'Trocar de academia',
+    switchFailed: 'Não foi possível trocar de academia. Tente de novo.',
+    back: 'Voltar',
+  },
   login: {
     eyebrow: 'Acesso seguro',
     title: 'Entrar no Shapeiro',

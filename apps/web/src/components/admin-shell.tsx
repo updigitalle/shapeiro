@@ -50,6 +50,7 @@ import { getInitials } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
 import { CommandPalette } from './command-palette';
 import { ChangePasswordDrawer } from './admin/change-password-drawer';
+import { AcademySwitcher } from './auth/academy-picker';
 import { useSession } from './session-provider';
 import { ThemeSwitch } from './theme-switch';
 import { ShapeiroMark } from './brand/shapeiro-mark';
@@ -642,6 +643,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 className="grid h-9 w-9 place-items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--shapeiro-border-strong)] hover:text-[var(--shapeiro-ink)]">
                 <LockIcon size={14} />
               </button>
+
+              <AcademySwitcher />
 
               <ThemeSwitch />
 

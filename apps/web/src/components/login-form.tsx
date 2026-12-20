@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { LoginRequestSchema } from '@shapeiro/contracts';
+import { LoginRequestSchema, type AcademyChoice } from '@shapeiro/contracts';
 import {
   AlertCircleIcon,
   ArrowRightIcon,
@@ -23,11 +23,13 @@ import { ShapeiroMark } from './brand/shapeiro-mark';
 import { AuthScene } from './auth/auth-scene';
 import { EyeIcon, EyeOffIcon } from './auth/eye-icons';
 import { markWelcome } from '../lib/motion';
+import { AcademyPicker } from './auth/academy-picker';
 
 export function LoginView() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { login } = useSession();
+  const { login, chooseAcademy } = useSession();
+  const [choice, setChoice] = useState<AcademyChoice | null>(null);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,6 +58,26 @@ export function LoginView() {
       ? nextPath
       : '/admin';
 
+  const enter = () => {
+    markWelcome();
+    router.replace(safeRedirect);
+  };
+
+  const pickAcademy = async (academyId: string) => {
+    if (!choice) return;
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      await chooseAcademy(choice.selectionToken, academyId);
+      enter();
+    } catch (err) {
+      // Comprovante vencido ou acesso retirado: volta à senha com a explicação.
+      setChoice(null);
+      setErrorMessage(err instanceof ShapeiroApiError ? err.message : ptBR.errors.genericDescription);
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
@@ -83,9 +105,12 @@ export function LoginView() {
 
     setSubmitting(true);
     try {
-      await login(parsed.data);
-      markWelcome();
-      router.replace(safeRedirect);
+      const pending = await login(parsed.data);
+      if (pending) {
+        setChoice(pending);
+        return;
+      }
+      enter();
     } catch (err) {
       if (err instanceof ShapeiroApiError) {
         setErrorCode(err.code);
@@ -184,13 +209,21 @@ export function LoginView() {
             <InnerCard className="flex flex-col justify-between gap-6 p-6 shadow-[0_28px_80px_-28px_rgba(0,0,0,0.7)] sm:p-8">
               <div>
                 <h1 className="font-display text-[29px] font-semibold leading-tight tracking-[-0.01em] text-[var(--shapeiro-ink)]">
-                  {ptBR.login.title}
+                  {choice ? ptBR.academies.title : ptBR.login.title}
                 </h1>
                 <p className="mt-1.5 text-[14px] text-[var(--shapeiro-ink-muted)]">
-                  {ptBR.login.subtitle}
+                  {choice ? ptBR.academies.subtitle : ptBR.login.subtitle}
                 </p>
               </div>
 
+              {choice ? (
+                <div className="flex flex-col gap-4">
+                  <AcademyPicker organizations={choice.organizations} disabled={submitting} onPick={pickAcademy} />
+                  <Button type="button" variant="secondary" onClick={() => { setChoice(null); setSubmitting(false); }}>
+                    {ptBR.academies.back}
+                  </Button>
+                </div>
+              ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
                 {errorMessage && (
                   <div
@@ -257,6 +290,7 @@ export function LoginView() {
                   {submitting ? ptBR.login.submitting : ptBR.login.submit}
                 </Button>
               </form>
+              )}
             </InnerCard>
           </div>
         </div>

@@ -30,9 +30,27 @@ export const PlatformAcademySchema = z.object({
   dueDay: z.number().int().nullable(),
   graceDays: z.number().int().nullable(),
   manualBlock: z.boolean(),
+  /** null: academia sem assinatura cadastrada. */
+  standing: z.enum(['ACTIVE', 'OVERDUE', 'BLOCKED']).nullable(),
   owner: z.object({ name: z.string(), email: z.string(), status: z.string() }).nullable(),
 });
 export type PlatformAcademy = z.infer<typeof PlatformAcademySchema>;
+
+export const PlatformInvoiceSchema = z.object({
+  id: z.string(),
+  dueDate: z.string(),
+  amountCents: z.number().int(),
+  paidAt: IsoDateTimeSchema.nullable(),
+});
+export type PlatformInvoice = z.infer<typeof PlatformInvoiceSchema>;
+
+export const AcademyDetailSchema = z.object({ academy: PlatformAcademySchema, invoices: z.array(PlatformInvoiceSchema) });
+export type AcademyDetail = z.infer<typeof AcademyDetailSchema>;
+
+export const BillingNoticeSchema = z.object({
+  overdue: z.object({ dueDate: z.string(), amountCents: z.number().int() }).nullable(),
+});
+export type BillingNotice = z.infer<typeof BillingNoticeSchema>;
 
 export const PlatformAcademyListSchema = z.object({ items: z.array(PlatformAcademySchema) });
 export const CreatedAcademySchema = z.object({ academy: PlatformAcademySchema, invite: InviteLinkSchema });

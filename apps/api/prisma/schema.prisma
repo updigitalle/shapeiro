@@ -262,6 +262,7 @@ model Organization {
   waAutomationSends WaAutomationSend[]
   invites AccountInvite[]
   platformSubscription PlatformSubscription?
+  platformInvoices     PlatformInvoice[]
 
   @@index([status])
   @@index([deletedAt])
@@ -2384,4 +2385,19 @@ model PlatformSubscription {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("platform_subscriptions")
+}
+
+/// Uma cobrança da assinatura, marcada como paga à mão pelo vendedor.
+model PlatformInvoice {
+  id             String    @id @default(cuid())
+  organizationId String    @map("organization_id")
+  dueDate        DateTime  @map("due_date") @db.Date
+  amountCents    Int       @map("amount_cents")
+  paidAt         DateTime? @map("paid_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, dueDate])
+  @@map("platform_invoices")
 }

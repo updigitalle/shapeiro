@@ -14,6 +14,7 @@ export type AuditAction =
   | 'user.updated'
   | 'user.invited'
   | 'platform.blocked'
+  | 'platform.invoice_paid'
   | 'platform.unblocked'
   | 'platform.password_reset_link'
   | 'user.invite_accepted'

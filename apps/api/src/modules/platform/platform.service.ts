@@ -1,10 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { CreateAcademyInput, CreatedAcademy, InviteLink, PlatformAcademy } from '@shapeiro/contracts';
+import type { AcademyDetail, CreateAcademyInput, CreatedAcademy, InviteLink, PlatformAcademy } from '@shapeiro/contracts';
 import { ApiException } from '../../common/exceptions/api.exception';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { InvitesService } from '../invites/invites.service';
 import { OnboardingService } from '../onboarding/onboarding.service';
+import { dateColumnToBusinessDate } from '../../common/utils/business-time';
+import { BillingService } from './billing.service';
 
 const academyInclude = {
   platformSubscription: true,
@@ -19,13 +21,14 @@ const notFound = (what: string) => new ApiException(HttpStatus.NOT_FOUND, 'NOT_F
 @Injectable()
 export class PlatformService {
   constructor(private readonly prisma: PrismaService, private readonly onboarding: OnboardingService,
-    private readonly invites: InvitesService, private readonly audit: AuditService) {}
+    private readonly invites: InvitesService, private readonly audit: AuditService,
+    private readonly billing: BillingService) {}
 
   async list(): Promise<{ items: PlatformAcademy[] }> {
     const rows = await this.prisma.organization.findMany({
       where: { deletedAt: null }, include: academyInclude, orderBy: { name: 'asc' },
     });
-    return { items: rows.map((row) => this.view(row)) };
+    return { items: await Promise.all(rows.map((row) => this.view(row))) };
   }
 
   async create(input: CreateAcademyInput): Promise<CreatedAcademy> {
@@ -34,7 +37,15 @@ export class PlatformService {
       data: { organizationId, priceCents: input.priceCents, dueDay: input.dueDay, graceDays: input.graceDays },
     });
     const invite = await this.invites.create(accountId, organizationId);
-    return { academy: this.view(await this.find(organizationId)), invite };
+    await this.billing.run();
+    return { academy: await this.view(await this.find(organizationId)), invite };
+  }
+
+  async detail(organizationId: string): Promise<AcademyDetail> {
+    const academy = await this.view(await this.find(organizationId));
+    const invoices = await this.prisma.platformInvoice.findMany({ where: { organizationId }, orderBy: { dueDate: 'desc' } });
+    return { academy, invoices: invoices.map((i) => ({ id: i.id, dueDate: dateColumnToBusinessDate(i.dueDate),
+      amountCents: i.amountCents, paidAt: i.paidAt?.toISOString() ?? null })) };
   }
 
   /** Link novo para o dono que ainda não aceitou. */
@@ -53,6 +64,8 @@ export class PlatformService {
       this.prisma.organization.update({ where: { id: organizationId }, data: { status: blocked ? 'SUSPENDED' : 'ACTIVE' } }),
       this.prisma.platformSubscription.updateMany({ where: { organizationId }, data: { manualBlock: blocked } }),
     ]);
+    // Reativar não perdoa atraso além do prazo: a cobrança decide de novo.
+    if (!blocked) await this.billing.apply(organizationId);
     await this.audit.record({ organizationId, actorUserId: null,
       action: blocked ? 'platform.blocked' : 'platform.unblocked', resourceType: 'organization', resourceId: organizationId });
   }
@@ -75,13 +88,14 @@ export class PlatformService {
     return row;
   }
 
-  private view(row: Awaited<ReturnType<PlatformService['find']>>): PlatformAcademy {
+  private async view(row: Awaited<ReturnType<PlatformService['find']>>): Promise<PlatformAcademy> {
     const sub = row.platformSubscription;
     const owner = row.users[0];
     return {
       id: row.id, name: row.name, status: row.status, createdAt: row.createdAt.toISOString(),
       priceCents: sub?.priceCents ?? null, dueDay: sub?.dueDay ?? null, graceDays: sub?.graceDays ?? null,
       manualBlock: sub?.manualBlock ?? false,
+      standing: (await this.billing.situation(row.id))?.standing ?? null,
       owner: owner ? { name: owner.fullName, email: owner.email, status: owner.status } : null,
     };
   }

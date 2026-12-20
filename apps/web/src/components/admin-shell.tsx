@@ -15,7 +15,6 @@ import { PERMISSIONS } from '@shapeiro/contracts';
 import type { ModuleKey, PermissionKey } from '@shapeiro/contracts';
 import {
   ActivityIcon,
-  BadgeCheckIcon,
   LockIcon,
   ChartIcon,
   ReceiptIcon,
@@ -58,7 +57,7 @@ import { ShapeiroMark } from './brand/shapeiro-mark';
 export interface AdminNavItem {
   id: 'overview' | 'organization' | 'modules' | 'users' | 'roles' | 'audit'
     | 'checkin' | 'members' | 'plans' | 'approvals' | 'rules' | 'exercises' | 'workouts' | 'crossfit' | 'assessments'
-    | 'cash' | 'charges' | 'report' | 'agenda' | 'chat' | 'pedagio' | 'whatsapp';
+    | 'cash' | 'charges' | 'report' | 'agenda' | 'chat' | 'whatsapp';
   href: string;
   group: 'operation' | 'reception' | 'training' | 'business' | 'team' | 'governance';
   label: string;
@@ -97,7 +96,6 @@ export const ADMIN_ROUTES = {
   charges: '/admin/mensalidades',
   report: '/admin/relatorio',
   chat: '/admin/equipe',
-  pedagio: '/admin/pedagio',
   whatsapp: '/admin/conversas',
 } as const;
 
@@ -448,15 +446,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
         permission: teamPermission,
         also: [ADMIN_ROUTES.users, ADMIN_ROUTES.roles, ADMIN_ROUTES.audit],
         icon: <UsersIcon size={16} />,
-      },
-      {
-        id: 'pedagio',
-        href: ADMIN_ROUTES.pedagio,
-        group: 'governance',
-        label: ptBR.admin.nav.pedagio,
-        description: ptBR.admin.navDescriptions.pedagio,
-        permission: PERMISSIONS.ORGANIZATION_READ,
-        icon: <BadgeCheckIcon size={16} />,
       },
     ] satisfies AdminNavItem[]
   ).filter((item: AdminNavItem) => (item.permission === null || hasPermission(user, item.permission))

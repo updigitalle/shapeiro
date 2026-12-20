@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiException } from '../../common/exceptions/api.exception';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { AuditService } from '../audit/audit.service';
-import { AuthService } from './auth.service';
+import { AuthService , type IssuedLoginResponse } from './auth.service';
 import { PasswordService } from './password.service';
 import { TokenService } from './token.service';
 
@@ -188,7 +188,7 @@ describe('AuthService — login, rotação, reuse detection e singleUnitMode', (
     const response = await authService.login(
       { email: 'admin@orgb.local', password: 'TestPass!Phase0' },
       { ipAddress: '127.0.0.1', userAgent: 'vitest' },
-    );
+    ) as IssuedLoginResponse;
 
     expect(response.tokens.tokenType).toBe('Bearer');
     expect(response.user.singleUnitMode).toBe(true);

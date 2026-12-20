@@ -14,6 +14,8 @@ import {
   RefreshTokenResponseSchema,
   SessionUser,
   SessionUserSchema,
+  type AcademyChoice,
+  type SelectAcademyInput,
   UnitSummary, trainingAreasOf, type ChangeOwnPasswordInput, type ModalityCategory } from '@shapeiro/contracts';
 import { ApiException } from '../../common/exceptions/api.exception';
 import type { AuthenticatedUser } from '../../common/types/request-context';
@@ -39,6 +41,16 @@ export type IssuedRefreshResponse = RefreshTokenResponse & {
   tokens: RefreshTokenResponse['tokens'] & { refreshToken: string };
 };
 
+/** A pessoa pode entrar nesta academia agora. */
+function canEnter(user: HydratedUserRecord): boolean {
+  return user.status === 'ACTIVE' && isRoleActive(user.role)
+    && user.organization.deletedAt === null && user.organization.status === 'ACTIVE';
+}
+
+function invalidCredentials(): ApiException {
+  return new ApiException(HttpStatus.UNAUTHORIZED, 'INVALID_CREDENTIALS', 'Credenciais inválidas.');
+}
+
 function requireRefreshToken(value: string | undefined): string {
   if (!value) throw new Error('Refresh token não emitido.');
   return value;
@@ -59,7 +71,7 @@ interface HydratedUserRecord {
   organizationId: string;
   accountId: string;
   email: string;
-  account: { passwordHash: string | null };
+  account: { passwordHash: string | null; passwordChangedAt?: Date | null };
   fullName: string;
   displayName: string | null;
   avatarUrl: string | null;
@@ -108,7 +120,7 @@ interface HydratedUserRecord {
 }
 
 const USER_SESSION_INCLUDE = {
-  account: { select: { passwordHash: true } },
+  account: { select: { passwordHash: true, passwordChangedAt: true } },
   role: {
     include: {
       rolePermissions: {
@@ -176,7 +188,7 @@ export class AuthService {
     private readonly auditService: AuditService,
   ) {}
 
-  async login(input: LoginRequest, meta: AuthRequestMeta = {}): Promise<IssuedLoginResponse> {
+  async login(input: LoginRequest, meta: AuthRequestMeta = {}): Promise<IssuedLoginResponse | AcademyChoice> {
     const email = input.email.trim().toLowerCase();
 
     const users = (await this.prisma.user.findMany({
@@ -189,52 +201,93 @@ export class AuthService {
         },
       },
       include: USER_SESSION_INCLUDE,
-      take: 2,
+      orderBy: { createdAt: 'asc' },
     })) as unknown as HydratedUserRecord[];
 
-    if (users.length !== 1) {
+    const first = users[0];
+    if (!first) {
       await this.passwordService.verifyDummy(input.password);
-      throw new ApiException(
-        HttpStatus.UNAUTHORIZED,
-        'INVALID_CREDENTIALS',
-        'Credenciais inválidas.',
-      );
+      throw invalidCredentials();
     }
 
-    const user = users[0]!;
-    const passwordMatches = await this.passwordService.verify(
-      input.password,
-      user.account.passwordHash ?? '',
-    );
+    const passwordMatches = await this.passwordService.verify(input.password, first.account.passwordHash ?? '');
+    const eligible = users.filter(canEnter);
 
-    if (
-      !passwordMatches ||
-      user.status !== 'ACTIVE' ||
-      !isRoleActive(user.role) ||
-      user.organization.deletedAt !== null ||
-      user.organization.status !== 'ACTIVE'
-    ) {
+    if (!passwordMatches || eligible.length === 0) {
       await this.auditService.record({
-        organizationId: user.organizationId,
+        organizationId: first.organizationId,
         actorUserId: null,
         action: 'auth.login.failed',
         resourceType: 'user',
-        resourceId: user.id,
+        resourceId: first.id,
         requestId: meta.requestId ?? null,
         ipAddress: meta.ipAddress ?? null,
         userAgent: meta.userAgent ?? null,
-        metadata: {
-          reason: !passwordMatches ? 'invalid_password' : 'inactive_account_or_org',
-        },
+        metadata: { reason: !passwordMatches ? 'invalid_password' : 'inactive_account_or_org' },
       });
-
-      throw new ApiException(
-        HttpStatus.UNAUTHORIZED,
-        'INVALID_CREDENTIALS',
-        'Credenciais inválidas.',
-      );
+      // Só depois da senha conferida, para não revelar o estado da academia a terceiros.
+      if (passwordMatches && users.some((u) => u.status === 'ACTIVE' && u.organization.status === 'SUSPENDED')) {
+        throw new ApiException(HttpStatus.FORBIDDEN, 'ORGANIZATION_SUSPENDED',
+          'O acesso desta academia está bloqueado. Fale com o responsável pela assinatura.');
+      }
+      throw invalidCredentials();
     }
 
+    if (eligible.length > 1) {
+      return {
+        choose: true,
+        selectionToken: await this.tokenService.signSelectionToken(first.accountId),
+        organizations: eligible.map((u) => ({ id: u.organization.id, name: u.organization.name })),
+      };
+    }
+
+    return this.issueSession(eligible[0]!, meta);
+  }
+
+  /** Segundo passo do login: a academia escolhida pela conta que já provou a senha. */
+  async selectAcademy(input: SelectAcademyInput, meta: AuthRequestMeta = {}): Promise<IssuedLoginResponse> {
+    const expired = () => new ApiException(HttpStatus.UNAUTHORIZED, 'TOKEN_INVALID', 'Entre novamente.');
+    const proof = await this.tokenService.verifySelectionToken(input.selectionToken).catch(() => { throw expired(); });
+    const user = await this.membership(proof.sub, input.academyId);
+    if (user.account.passwordChangedAt && proof.iat * 1000 < user.account.passwordChangedAt.getTime()) throw expired();
+    return this.issueSession(user, meta);
+  }
+
+  async listAcademies(current: AuthenticatedUser) {
+    const users = await this.usersOfSameAccount(current);
+    return {
+      items: users.filter(canEnter).map((u) => ({
+        id: u.organization.id, name: u.organization.name, current: u.organizationId === current.organizationId,
+      })),
+    };
+  }
+
+  async switchAcademy(current: AuthenticatedUser, organizationId: string, meta: AuthRequestMeta = {}): Promise<IssuedLoginResponse> {
+    const me = await this.prisma.user.findUniqueOrThrow({ where: { id: current.userId }, select: { accountId: true } });
+    const target = await this.membership(me.accountId, organizationId);
+    const session = await this.issueSession(target, meta);
+    await this.revokeTokenFamily(current.organizationId, current.sessionFamilyId, new Date());
+    return session;
+  }
+
+  private async usersOfSameAccount(current: AuthenticatedUser): Promise<HydratedUserRecord[]> {
+    const me = await this.prisma.user.findUniqueOrThrow({ where: { id: current.userId }, select: { accountId: true } });
+    return (await this.prisma.user.findMany({
+      where: { accountId: me.accountId, deletedAt: null }, include: USER_SESSION_INCLUDE, orderBy: { createdAt: 'asc' },
+    })) as unknown as HydratedUserRecord[];
+  }
+
+  private async membership(accountId: string, organizationId: string): Promise<HydratedUserRecord> {
+    const user = (await this.prisma.user.findFirst({
+      where: { accountId, organizationId, deletedAt: null }, include: USER_SESSION_INCLUDE,
+    })) as unknown as HydratedUserRecord | null;
+    if (!user || !canEnter(user)) {
+      throw new ApiException(HttpStatus.FORBIDDEN, 'TENANT_ACCESS_DENIED', 'Você não tem acesso a esta academia.');
+    }
+    return user;
+  }
+
+  private async issueSession(user: HydratedUserRecord, meta: AuthRequestMeta): Promise<IssuedLoginResponse> {
     // BUSINESS-RULES §2: sem unidade ativa acessível, aviso claro em vez de tela vazia.
     // Só depois da senha validada, para não revelar o estado da conta a terceiros.
     const sessionUser = this.buildSessionUser(user, meta.requestedUnitId);

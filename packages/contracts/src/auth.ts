@@ -28,6 +28,34 @@ export const LoginResponseSchema = z.object({
 });
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 
+export const AcademySchema = z.object({ id: z.string().min(1), name: z.string().min(1) });
+export type Academy = z.infer<typeof AcademySchema>;
+
+/** Senha certa, mas a conta está em mais de uma academia: falta dizer em qual entrar. */
+export const AcademyChoiceSchema = z.object({
+  choose: z.literal(true),
+  selectionToken: z.string().min(1),
+  organizations: z.array(AcademySchema).min(2),
+});
+export type AcademyChoice = z.infer<typeof AcademyChoiceSchema>;
+
+export const LoginResultSchema = z.union([AcademyChoiceSchema, LoginResponseSchema]);
+export type LoginResult = z.infer<typeof LoginResultSchema>;
+
+export const SelectAcademySchema = z.object({
+  selectionToken: z.string().min(1).max(2000),
+  academyId: z.string().min(1).max(64),
+}).strict();
+export type SelectAcademyInput = z.infer<typeof SelectAcademySchema>;
+
+export const SwitchAcademySchema = z.object({ academyId: z.string().min(1).max(64) }).strict();
+export type SwitchAcademyInput = z.infer<typeof SwitchAcademySchema>;
+
+export const MyAcademiesResponseSchema = z.object({
+  items: z.array(AcademySchema.extend({ current: z.boolean() })),
+});
+export type MyAcademiesResponse = z.infer<typeof MyAcademiesResponseSchema>;
+
 export const RefreshTokenRequestSchema = z.object({
   refreshToken: z.string().min(1, 'Refresh token é obrigatório'),
 });

@@ -30,7 +30,8 @@ import {
   RefreshTokenResponse,
   SessionResponse,
   SessionResponseSchema,
-  TENANT_HEADERS, ChangeOwnPasswordSchema, type ChangeOwnPasswordInput } from '@shapeiro/contracts';
+  TENANT_HEADERS, ChangeOwnPasswordSchema, SelectAcademySchema, SwitchAcademySchema, MyAcademiesResponseSchema,
+  type AcademyChoice, type MyAcademiesResponse, type SelectAcademyInput, type SwitchAcademyInput, type ChangeOwnPasswordInput } from '@shapeiro/contracts';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentTenant, CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -49,7 +50,7 @@ import {
   buildRefreshCookieOptions,
   REFRESH_TOKEN_COOKIE_NAME,
 } from './auth.constants';
-import { AuthService } from './auth.service';
+import { AuthService, type IssuedLoginResponse } from './auth.service';
 import { TokenService } from './token.service';
 
 /** Tamanho máximo aceito para o refresh token opaco (emitido com 64 caracteres base64url). */
@@ -59,6 +60,17 @@ const MAX_REFRESH_TOKEN_LENGTH = 512;
 export const RefreshWithCookieBodySchema = z.object({
   refreshToken: z.string().min(1).max(MAX_REFRESH_TOKEN_LENGTH).optional(),
 });
+
+const metaOf = (req: RequestWithContext) => ({
+  requestId: req.requestId,
+  ipAddress: req.ip,
+  userAgent: req.headers['user-agent'],
+});
+
+function requireUser(user: AuthenticatedUser | undefined): AuthenticatedUser {
+  if (!user) throw new ApiException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Sessão autenticada não encontrada.');
+  return user;
+}
 
 @ApiTags('auth')
 @Controller('auth')
@@ -95,19 +107,53 @@ export class AuthController {
     @Body(new ZodValidationPipe(LoginRequestSchema)) body: LoginRequest,
     @Req() req: RequestWithContext,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<LoginResponse> {
-    const result = await this.authService.login(body, {
-      requestId: req.requestId,
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
-    });
+  ): Promise<LoginResponse | AcademyChoice> {
+    const result = await this.authService.login(body, metaOf(req));
+    return 'choose' in result ? result : this.startSession(res, result);
+  }
 
+  @Public()
+  @Post('select')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60_000 }, loginIp: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Escolhe a academia depois do login de uma conta com mais de uma' })
+  async select(
+    @Body(new ZodValidationPipe(SelectAcademySchema)) body: SelectAcademyInput,
+    @Req() req: RequestWithContext,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LoginResponse> {
+    return this.startSession(res, await this.authService.selectAcademy(body, metaOf(req)));
+  }
+
+  @Get('organizations')
+  @AllowAuthenticated()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Academias em que a conta pode entrar' })
+  async organizations(@CurrentUser() user: AuthenticatedUser | undefined): Promise<MyAcademiesResponse> {
+    return MyAcademiesResponseSchema.parse(await this.authService.listAcademies(requireUser(user)));
+  }
+
+  @Post('switch')
+  @AllowAuthenticated()
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Troca de academia: abre nova sessão e encerra a atual' })
+  async switch(
+    @CurrentUser() user: AuthenticatedUser | undefined,
+    @Body(new ZodValidationPipe(SwitchAcademySchema)) body: SwitchAcademyInput,
+    @Req() req: RequestWithContext,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LoginResponse> {
+    return this.startSession(res, await this.authService.switchAcademy(requireUser(user), body.academyId, metaOf(req)));
+  }
+
+  private startSession(res: Response, result: IssuedLoginResponse): LoginResponse {
     res.cookie(
       REFRESH_TOKEN_COOKIE_NAME,
       result.tokens.refreshToken,
       buildRefreshCookieOptions(this.tokenService.getRefreshTtlMs()),
     );
-
     // Não expõe o refreshToken no JSON: ele é entregue somente via cookie HttpOnly [T03]
     const { refreshToken: _omitted, ...tokens } = result.tokens;
     return { ...result, tokens };

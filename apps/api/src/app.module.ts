@@ -62,7 +62,7 @@ import { PrismaModule } from './prisma/prisma.module';
               skipIf: (context) => {
                 const req = context.switchToHttp().getRequest();
                 const path = (String(req.path || req.originalUrl || req.url || '').split('?')[0] ?? '').replace(/\/+$/, '').toLowerCase();
-                return !path.endsWith('/auth/login');
+                return !path.endsWith('/auth/login') && !path.endsWith('/auth/select');
               },
               getTracker: async (req) => String(req.ip || 'unknown'),
             },

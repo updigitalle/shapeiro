@@ -179,6 +179,17 @@ export class TokenService {
     return decoded;
   }
 
+  /** Comprovante de "senha conferida", só para escolher a academia. */
+  signSelectionToken(accountId: string): Promise<string> {
+    return this.jwtService.signAsync({ sub: accountId }, {
+      secret: this.derivedSecret('org-select'), algorithm: 'HS256', expiresIn: 300,
+    });
+  }
+
+  async verifySelectionToken(token: string): Promise<{ sub: string; iat: number }> {
+    return this.jwtService.verifyAsync(token, { secret: this.derivedSecret('org-select'), algorithms: ['HS256'] });
+  }
+
   generateRefreshToken(now = new Date()): GeneratedRefreshToken {
     const rawToken = randomBytes(48).toString('base64url');
     const tokenHash = this.hashRefreshToken(rawToken);

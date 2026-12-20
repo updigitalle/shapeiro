@@ -49,6 +49,8 @@ export class OnboardingController {
       { email: body.owner.email, password: body.owner.password, organizationSlug: created.organizationSlug },
       meta,
     );
+    // Filtrado pela academia recém-criada: nunca há o que escolher.
+    if ('choose' in session) throw new Error('Login do primeiro acesso ambíguo.');
     res.cookie(
       REFRESH_TOKEN_COOKIE_NAME,
       session.tokens.refreshToken,

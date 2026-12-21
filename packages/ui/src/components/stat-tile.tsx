@@ -12,8 +12,8 @@ import { CardArt, SlashMark, type MachineName } from '../machine-art';
 export type StatTint = 'dark' | 'brand' | 'rose' | 'sand' | 'plain';
 
 export const TINT_SURFACE: Record<StatTint, string> = {
-  dark: 'bg-[var(--shapeiro-tint-dark)] text-[var(--shapeiro-tint-dark-ink)] [--shapeiro-art:var(--shapeiro-brand)] dark:[--shapeiro-art:#3d6b12]',
-  brand: 'bg-[var(--shapeiro-tint-brand)] text-[var(--shapeiro-ink)] [--shapeiro-art:var(--shapeiro-tint-brand-ink)] dark:[--shapeiro-art:var(--shapeiro-brand)]',
+  dark: 'bg-[var(--shapeiro-tint-dark)] text-[var(--shapeiro-tint-dark-ink)] [--shapeiro-art:var(--shapeiro-brand)] dark:[--shapeiro-art:#3b4f17] [--shapeiro-positive:#b5cc72] [--shapeiro-positive-bg:rgba(163,189,90,0.18)] dark:[--shapeiro-positive:#2a380f] dark:[--shapeiro-positive-bg:rgba(20,27,12,0.12)]',
+  brand: 'bg-[var(--shapeiro-tint-brand)] text-[var(--shapeiro-tint-brand-text)] [--shapeiro-art:var(--shapeiro-tint-brand-ink)] dark:[--shapeiro-art:var(--shapeiro-brand)] [--shapeiro-positive:#ffffff] [--shapeiro-positive-bg:rgba(255,255,255,0.2)] dark:[--shapeiro-positive:#c3d68e] dark:[--shapeiro-positive-bg:rgba(163,189,90,0.16)]',
   rose: 'bg-[var(--shapeiro-tint-rose)] text-[var(--shapeiro-ink)] [--shapeiro-art:var(--shapeiro-accent)]',
   sand: 'bg-[var(--shapeiro-tint-sand)] text-[var(--shapeiro-ink)]',
   plain: 'bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink)] border border-[var(--shapeiro-border)]',

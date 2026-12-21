@@ -19,7 +19,7 @@
   --shapeiro-rail-muted: rgba(238, 243, 234, 0.58);
   --shapeiro-rail-hover: rgba(255, 255, 255, 0.06);
   --shapeiro-rail-line: rgba(255, 255, 255, 0.08);
-  --shapeiro-rail-active: rgba(200, 242, 58, 0.13);
+  --shapeiro-rail-active: rgba(163, 189, 90, 0.16);
 
   /* Tinta e divisores */
   --shapeiro-ink: #121714;
@@ -37,12 +37,12 @@
   --shapeiro-focus-border: rgba(255, 255, 255, 0.12);
   --shapeiro-focus-chip: rgba(255, 255, 255, 0.09);
 
-  /* Marca Shape On: verde-limão. `brand` pinta superfícies (com texto `brand-on`),
+  /* Marca Shape On: verde-oliva. `brand` pinta superfícies (com texto `brand-on`),
      `brand-ink` é a versão legível sobre fundo claro (texto, ícones, traços). */
-  --shapeiro-brand: #c8f23a;
-  --shapeiro-brand-on: #10160c;
-  --shapeiro-brand-ink: #3d6b12;
-  --shapeiro-brand-soft: rgba(200, 242, 58, 0.22);
+  --shapeiro-brand: #627d28;
+  --shapeiro-brand-on: #ffffff;
+  --shapeiro-brand-ink: #4e6a1e;
+  --shapeiro-brand-soft: rgba(98, 125, 40, 0.14);
   /* `accent` é o sinal de atenção: erro, atraso, falta, queda. */
   --shapeiro-accent: #c83c2f;
   --shapeiro-accent-bg: rgba(200, 60, 47, 0.1);
@@ -71,15 +71,16 @@
   --shapeiro-radius-control: 14px;
   --shapeiro-radius-pill: 9999px;
   /* Séries de gráfico (validadas para daltonismo e contraste; ver ADR-018). Uma série só usa a marca. */
-  --shapeiro-series-1: #23784b;
-  --shapeiro-series-2: #8fbf1f;
+  --shapeiro-series-1: #4e6a1e;
+  --shapeiro-series-2: #7f9a3e;
   /* Tons dos cartões: uma família quente na cor da marca (ADR-018).
      grafite = o destaque da tela · marca = número principal · rosado = só dinheiro/prazo atrasado · areia = neutro */
   --shapeiro-tint-dark: #121815;
   --shapeiro-tint-dark-ink: #f1f5ee;
   --shapeiro-tint-dark-muted: rgba(241, 245, 238, 0.66);
-  --shapeiro-tint-brand: #c8f23a;
-  --shapeiro-tint-brand-ink: #2c4a0c;
+  --shapeiro-tint-brand: #627d28;
+  --shapeiro-tint-brand-text: #ffffff;
+  --shapeiro-tint-brand-ink: rgba(255, 255, 255, 0.82);
   --shapeiro-tint-rose: #fbe3df;
   --shapeiro-tint-rose-ink: #962a20;
   --shapeiro-tint-sand: #e9eee5;
@@ -92,14 +93,15 @@ html.tema-escuro,
   --shapeiro-paper: #0a0d0b;
   --shapeiro-tray: #111512;
   --shapeiro-card: #171d19;
-  --shapeiro-series-1: #4fbf8a;
-  --shapeiro-series-2: #c8f23a;
-  /* No escuro o cartão de destaque vira verde-limão com tinta escura */
-  --shapeiro-tint-dark: #c8f23a;
+  --shapeiro-series-1: #8fae4a;
+  --shapeiro-series-2: #a3bd5a;
+  /* No escuro o cartão de destaque vira oliva claro com tinta escura */
+  --shapeiro-tint-dark: #a3bd5a;
   --shapeiro-tint-dark-ink: #10160c;
   --shapeiro-tint-dark-muted: rgba(16, 22, 12, 0.66);
-  --shapeiro-tint-brand: #24301a;
-  --shapeiro-tint-brand-ink: #d6f37e;
+  --shapeiro-tint-brand: #2a3419;
+  --shapeiro-tint-brand-text: #eef3ea;
+  --shapeiro-tint-brand-ink: #c3d68e;
   --shapeiro-tint-rose: #351d1a;
   --shapeiro-tint-rose-ink: #f2a093;
   --shapeiro-tint-sand: #1d241f;
@@ -124,10 +126,10 @@ html.tema-escuro,
   --shapeiro-focus-border: rgba(255, 255, 255, 0.12);
   --shapeiro-focus-chip: rgba(255, 255, 255, 0.08);
 
-  --shapeiro-brand: #c8f23a;
-  --shapeiro-brand-on: #10160c;
-  --shapeiro-brand-ink: #c8f23a;
-  --shapeiro-brand-soft: rgba(200, 242, 58, 0.14);
+  --shapeiro-brand: #a3bd5a;
+  --shapeiro-brand-on: #141b0c;
+  --shapeiro-brand-ink: #b5cc72;
+  --shapeiro-brand-soft: rgba(163, 189, 90, 0.14);
   --shapeiro-accent: #f0705f;
   --shapeiro-accent-bg: rgba(240, 112, 95, 0.15);
   --shapeiro-brand-primary: var(--shapeiro-brand);

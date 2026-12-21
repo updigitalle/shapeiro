@@ -9,7 +9,7 @@ export function ShapeiroMark({ className, title }: { className?: string; title?:
     <svg viewBox="0 0 100 100" className={className} role={title ? 'img' : undefined} aria-hidden={title ? undefined : true}
       aria-label={title} data-testid="brand-mark">
       <path d={SHAPE_ON_S} fill="none" stroke="currentColor" strokeWidth="12.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="80.5" cy="16.5" r="7" fill="var(--shapeiro-brand, #c8f23a)" />
+      <circle cx="80.5" cy="16.5" r="7" fill="var(--shapeiro-brand, #7f9a3e)" />
     </svg>
   );
 }

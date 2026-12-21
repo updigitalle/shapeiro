@@ -17,7 +17,7 @@ type Props = {
 /** Cor de destaque do tema atual (o canvas não entende var(--...)). */
 function accentColor(): string {
   const value = getComputedStyle(document.documentElement).getPropertyValue('--shapeiro-brand').trim();
-  return value || '#c8f23a';
+  return value || '#627d28';
 }
 
 /**

@@ -559,7 +559,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           className="sticky top-0 z-30 hidden h-screen shrink-0 py-3 pl-3 transition-[width] duration-150 lg:flex print:!hidden"
           style={{ width: collapsed ? 84 : 252 }}
         >
-          <div className="relative flex h-full w-full flex-col rounded-[24px] border border-[var(--shapeiro-rail-line)] bg-[var(--shapeiro-rail)] px-2.5 py-3.5 shadow-[var(--shapeiro-shadow-card)]">
+          <div className="[--shapeiro-brand:#a3bd5a] [--shapeiro-brand-on:#141b0c] relative flex h-full w-full flex-col rounded-[24px] border border-[var(--shapeiro-rail-line)] bg-[var(--shapeiro-rail)] px-2.5 py-3.5 shadow-[var(--shapeiro-shadow-card)]">
             <button
               type="button"
               onClick={() => setCollapsed((prev) => !prev)}
@@ -587,7 +587,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               }
             }}
           >
-            <div className="flex h-full w-[280px] flex-col border-r border-[var(--shapeiro-rail-line)] bg-[var(--shapeiro-rail)] p-4 shadow-[var(--shapeiro-shadow-menu)]">
+            <div className="[--shapeiro-brand:#a3bd5a] [--shapeiro-brand-on:#141b0c] flex h-full w-[280px] flex-col border-r border-[var(--shapeiro-rail-line)] bg-[var(--shapeiro-rail)] p-4 shadow-[var(--shapeiro-shadow-menu)]">
               <div className="mb-2 flex justify-end">
                 <button
                   type="button"

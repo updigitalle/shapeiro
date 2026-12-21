@@ -16,7 +16,8 @@ import {
  * Rota nova com identificador e fora daqui faz o teste falhar: decida onde ela entra.
  * `staff` = equipe da academia A; `member` = aplicativo do aluno da A; `bridge` = catraca da A.
  */
-type Probe = { model: string; as?: 'staff' | 'member' | 'bridge' } | { skip: string };
+/** silentOk: a rota responde 2xx sem fazer nada quando o registro não é de quem chama (motivo no texto); a prova é o retrato da B não mudar. */
+type Probe = { model: string; as?: 'staff' | 'member' | 'bridge'; silentOk?: string } | { skip: string };
 const ROUTES: Record<string, Probe> = {
   'GET /access/members/:memberId': { model: 'member' },
   'GET /assessment-photo/:id': { model: 'assessmentPhoto' },
@@ -71,7 +72,8 @@ const ROUTES: Record<string, Probe> = {
   'POST /subscriptions/:id/freeze': { model: 'subscription' },
   'POST /subscriptions/:id/unfreeze': { model: 'subscription' },
   'DELETE /team-chat/messages/:id': { model: 'teamMessage' },
-  'POST /turnstile-bridge/commands/:id': { model: 'accessCommand', as: 'bridge' },
+  'POST /turnstile-bridge/commands/:id': { model: 'accessCommand', as: 'bridge',
+    silentOk: 'a ponte repete o aviso até 5 vezes se a resposta se perde; comando que não é desta catraca é ignorado' },
   'DELETE /turnstiles/:id': { model: 'accessDevice' },
   'PATCH /turnstiles/:id': { model: 'accessDevice' },
   'POST /turnstiles/:id/pairing': { model: 'accessDevice' },
@@ -111,7 +113,8 @@ const ROUTES: Record<string, Probe> = {
 };
 
 /** Registros que precisam existir na academia B, senão o teste não prova nada. */
-const REQUIRED = ['member', 'plan', 'lead', 'modality', 'exercise', 'memberGoal', 'wod', 'accessDevice', 'subscription', 'charge',
+const REQUIRED = ['exerciseMedia', 'physicalAssessment', 'assessmentPhoto', 'classSchedule', 'classBooking', 'workoutPlan',
+  'workoutSession', 'teamMessage', 'waConversation', 'waMessage', 'accessCommand', 'cashSession', 'member', 'plan', 'lead', 'modality', 'exercise', 'memberGoal', 'wod', 'accessDevice', 'subscription', 'charge',
   'payment', 'user', 'unit', 'waQuickReply'];
 
 /** Listagens que não abrem como lista comum (eventos contínuos ou credencial própria). */
@@ -127,6 +130,9 @@ describe('Isolamento entre academias', () => {
   let memberToken = '';
   let bridgeToken = '';
   const ids: Record<string, string> = {};
+  /** Pedido válido para cada rota que recebe dados: sem ele a validação recusaria antes de olhar a academia, e o teste não provaria nada. */
+  let send: Record<string, { body?: object; query?: object; raw?: { type: string; data: Buffer } }> = {};
+  const whereB = (model: string) => (model === 'exerciseMedia' ? { exercise: { organizationId: b.orgId } } : { organizationId: b.orgId });
 
   const routes = () => {
     const router = (ctx.app.getHttpAdapter().getInstance() as { router: { stack: { route?: { path: string; methods: Record<string, boolean> } }[] } }).router;
@@ -178,13 +184,65 @@ describe('Isolamento entre academias', () => {
     a = await academy('A');
     b = await academy('B');
     const memberA = await populate(a, 'A');
-    await populate(b, 'B');
+    const memberB = await populate(b, 'B');
 
     const turnstiles = ctx.app.get(TurnstileService, { strict: false });
     const deviceA = await turnstiles.create(a.orgId, a.unitId, a.userId, { name: 'Entrada A', kind: 'CONTROL_ID', entrySide: 'clockwise' }, 'http://localhost:3001');
     bridgeToken = JSON.parse(Buffer.from(deviceA.pairingCode.replace(/^[^.:]*[.:]/, ''), 'base64url').toString()).t;
+    const exerciseA = await ctx.prisma.exercise.findFirstOrThrow({ where: { organizationId: a.orgId } });
+    // Os dados citados no pedido (aluno, exercício, catraca) são da própria academia A; só o registro da rota é da B.
+    send = {
+      'PATCH /exercises/:id': { body: { name: 'Nome trocado' } },
+      'PATCH /member-goals/:id': { body: { deadline: '2027-07-01' } },
+      'PATCH /workout-plans/:id/status': { body: { status: 'ARCHIVED' } },
+      'POST /assessments/:id/photos': { query: { pose: 'FRONT' }, raw: { type: 'image/jpeg', data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]) } },
+      'POST /cash-sessions/:id/reopen': { body: { reason: 'Conferir de novo' } },
+      'POST /charges/:id/cancel': { body: { reason: 'Cobrança errada' } },
+      'POST /charges/:id/payments': { body: { method: 'CASH' } },
+      'POST /class-bookings/:id/attendance': { body: { status: 'ATTENDED' } },
+      'POST /members/:id/block': { body: { blocked: true, reason: 'Mensalidade em atraso' } },
+      'POST /payments/:id/refund': { body: { reason: 'Pagamento duplicado' } },
+      'POST /subscriptions/:id/cancel': { body: { reasonCode: 'OTHER' } },
+      'POST /subscriptions/:id/discount-review': { body: { decision: 'REJECT' } },
+      'POST /subscriptions/:id/freeze': { body: { startsAt: '2027-01-05', endsAt: '2027-01-10', reason: 'Viagem' } },
+      'POST /subscriptions/:id/unfreeze': { body: { reason: 'Voltou antes' } },
+      'POST /turnstile-bridge/commands/:id': { body: { ok: true } },
+      'POST /turnstiles/:id/release': { body: { reason: 'VISITOR', name: 'Visitante' } },
+      'POST /turnstiles/people/:kind/:id/enroll': { body: { deviceId: deviceA.device.id, type: 'card' } },
+      'PUT /turnstiles/people/:kind/:id/card': { body: { cardNumber: '12345678' } },
+      'POST /whatsapp/conversations/:id/media': { query: { name: 'boleto.pdf' }, raw: { type: 'application/pdf', data: Buffer.from('%PDF-1.4\n%%EOF\n') } },
+      'POST /whatsapp/conversations/:id/messages': { body: { body: 'Oi', note: true } },
+      'POST /workout-plans/:id/prescribe': { body: { memberId: memberA } },
+      'PUT /assessments/:id': { body: { assessedOn: '2026-12-02', sex: 'FEMALE' } },
+      'PUT /members/:memberId/training-profile': { body: { goal: null, weeklyTarget: 3 } },
+      'PUT /whatsapp/quick-replies/:id': { body: { title: 'Horário', body: 'Abrimos às 7h.' } },
+      'PUT /wods/:id': { body: { date: '2026-12-22', title: 'Fran', type: 'FOR_TIME', scoreType: 'TIME', timeCapSeconds: 600, description: '21-15-9' } },
+      'PUT /wods/:id/results': { body: { memberId: memberA, division: 'RX', timeSeconds: 300 } },
+      'PUT /workout-plans/:id': { body: { name: 'Treino A', goal: 'STRENGTH', level: 'BEGINNER',
+        days: [{ label: 'A', items: [{ exerciseId: exerciseA.id, sets: 3, reps: '10' }] }] } },
+    };
     const deviceB = await turnstiles.create(b.orgId, b.unitId, b.userId, { name: 'Entrada B', kind: 'CONTROL_ID', entrySide: 'clockwise' }, 'http://localhost:3001');
     await as(b, 'POST', `/turnstiles/${deviceB.device.id}/release`).send({});
+
+    // Registros da B que o sistema só cria por fluxos longos (WhatsApp real, catraca pareada, professor com CREF):
+    // gravados direto, porque aqui importa só se a academia A alcança cada um.
+    const p = ctx.prisma;
+    const org = b.orgId;
+    const exerciseB = await p.exercise.findFirstOrThrow({ where: { organizationId: org } });
+    const modalityB = await p.modality.findFirstOrThrow({ where: { organizationId: org } });
+    await p.exerciseMedia.create({ data: { exerciseId: exerciseB.id, kind: 'IMAGE', mimeType: 'image/png', sizeBytes: 1, storageKey: 'iso/b.png' } });
+    const assessment = await p.physicalAssessment.create({ data: { organizationId: org, memberId: memberB, assessedOn: new Date('2026-12-01'), sex: 'FEMALE' } });
+    await p.assessmentPhoto.create({ data: { organizationId: org, assessmentId: assessment.id, pose: 'FRONT', mimeType: 'image/jpeg',
+      sizeBytes: 1, storageKey: 'iso/b.jpg', sha256: '0'.repeat(64) } });
+    const schedule = await p.classSchedule.create({ data: { organizationId: org, modalityId: modalityB.id, instructorUserId: b.userId,
+      weekday: 1, startMinute: 420, durationMinutes: 60, validFrom: new Date('2026-12-01') } });
+    await p.classBooking.create({ data: { organizationId: org, scheduleId: schedule.id, memberId: memberB, classDate: new Date('2026-12-21') } });
+    await p.workoutPlan.create({ data: { organizationId: org, name: 'Treino B', goal: 'STRENGTH', level: 'BEGINNER' } });
+    await p.workoutSession.create({ data: { organizationId: org, memberId: memberB, planName: 'Treino B', dayLabel: 'A', performedAt: new Date() } });
+    await p.teamMessage.create({ data: { organizationId: org, authorUserId: b.userId, body: 'Recado da B' } });
+    const conversation = await p.waConversation.create({ data: { organizationId: org, phone: '5538999990000', phoneKey: '38999990000' } });
+    await p.waMessage.create({ data: { organizationId: org, conversationId: conversation.id, direction: 'IN', body: 'Oi' } });
+    await p.accessCommand.create({ data: { organizationId: org, deviceId: deviceB.device.id, type: 'RELEASE', payload: {} } });
 
     const invite = await as(a, 'POST', `/members/${memberA}/app-access/invite`).send({}).expect(201);
     memberToken = (await request(ctx.httpServer).post('/api/v1/member-app/auth/activate').set('Origin', ORIGIN).send({
@@ -194,7 +252,7 @@ describe('Isolamento entre academias', () => {
     const models = new Set(Object.values(ROUTES).flatMap((p) => ('model' in p ? [p.model] : [])));
     for (const model of models) {
       const delegate = (ctx.prisma as unknown as Record<string, { findFirst: (q: object) => Promise<{ id: string } | null> }>)[model]!;
-      const row = await delegate.findFirst({ where: { organizationId: b.orgId }, select: { id: true } });
+      const row = await delegate.findFirst({ where: whereB(model), select: { id: true } });
       if (row) ids[model] = row.id;
     }
   }, 120_000);
@@ -226,21 +284,24 @@ describe('Isolamento entre academias', () => {
     const untested: string[] = [];
     const snapshot = async () => Object.fromEntries(await Promise.all(Object.entries(ids).map(async ([model, id]) => [model,
       JSON.stringify(await (ctx.prisma as unknown as Record<string, { findFirst: (q: object) => Promise<object | null> }>)[model]!
-        .findFirst({ where: { id, organizationId: b.orgId } }))])));
+        .findFirst({ where: { id, ...whereB(model) } }))])));
     const before = await snapshot();
     for (const [key, probe] of Object.entries(ROUTES)) {
       if ('skip' in probe) continue;
       const id = ids[probe.model];
       if (!id) { untested.push(key); continue; }
       const [method, pattern] = key.split(' ') as [string, string];
-      const path = pattern.replace(/:kind/, 'MEMBER').replace(/:[a-zA-Z]+/g, id);
+      const path = pattern.replace(/:kind/, 'member').replace(/:[a-zA-Z]+/g, id);
       let req = (request(ctx.httpServer) as unknown as Record<string, (p: string) => request.Test>)[method.toLowerCase()]!(`/api/v1${path}`)
         .set('Origin', ORIGIN);
       if (probe.as === 'member') req = req.set('Authorization', `Bearer ${memberToken}`);
       else if (probe.as === 'bridge') req = req.set('x-catraca-token', bridgeToken);
       else req = req.set('Authorization', `Bearer ${a.staff}`).set('x-unit-id', a.unitId);
-      const res = await req.send({});
-      if (res.status < 400 || res.status >= 500 || res.status === 401) leaks.push(`${key} → ${res.status}`);
+      const extra = send[key] ?? {};
+      if (extra.query) req = req.query(extra.query);
+      const res = extra.raw ? await req.set('Content-Type', extra.raw.type).send(extra.raw.data) : await req.send(extra.body ?? {});
+      const silent = probe.silentOk !== undefined && res.status >= 200 && res.status < 300;
+      if (!silent && (res.status < 400 || res.status >= 500 || res.status === 401)) leaks.push(`${key} → ${res.status}`);
     }
     console.info(`[isolamento] rotas sem registro na academia B para provar: ${untested.length ? untested.join(', ') : 'nenhuma'}`);
     expect(leaks).toEqual([]);

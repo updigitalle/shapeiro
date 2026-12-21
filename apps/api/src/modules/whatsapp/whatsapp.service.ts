@@ -264,7 +264,8 @@ export class WhatsappService implements OnModuleInit {
     return { unread: await this.prisma.waConversation.count({ where: { organizationId, doneAt: null, unread: { gt: 0 } } }) };
   }
   async markRead(organizationId: string, id: string): Promise<void> {
-    await this.prisma.waConversation.updateMany({ where: { id, organizationId }, data: { unread: 0 } });
+    const done = await this.prisma.waConversation.updateMany({ where: { id, organizationId }, data: { unread: 0 } });
+    if (!done.count) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Conversa não encontrada.');
   }
   async team(organizationId: string): Promise<{ items: { id: string; name: string }[] }> {
     const rows = await this.prisma.user.findMany({

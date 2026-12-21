@@ -275,7 +275,7 @@ export function TeamChatView() {
           </div>
           {unseenBelow && (
             <button type="button" onClick={scrollToEnd}
-              className="shapeiro-anim-rise absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-[var(--shapeiro-accent)] px-3.5 py-1.5 text-[12.5px] font-semibold text-white shadow-[var(--shapeiro-shadow-menu)]">
+              className="shapeiro-anim-rise absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-[var(--shapeiro-brand)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--shapeiro-brand-on)] shadow-[var(--shapeiro-shadow-menu)]">
               ↓ {copy.newBelow}
             </button>
           )}

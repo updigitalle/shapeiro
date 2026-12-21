@@ -16,8 +16,8 @@ type Props = {
 
 /** Cor de destaque do tema atual (o canvas não entende var(--...)). */
 function accentColor(): string {
-  const value = getComputedStyle(document.documentElement).getPropertyValue('--shapeiro-accent').trim();
-  return value || '#d95838';
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--shapeiro-brand').trim();
+  return value || '#c8f23a';
 }
 
 /**
@@ -57,7 +57,7 @@ export function ShapeiroMascot({ state = 'idle', mood = 'neutral', className, fo
 
   return (
     <div ref={host} className={className} data-testid="brand-mascot">
-      <ShapeiroMark className="h-full w-full text-[var(--shapeiro-accent)]" />
+      <ShapeiroMark className="h-full w-full text-[var(--shapeiro-brand)]" />
     </div>
   );
 }

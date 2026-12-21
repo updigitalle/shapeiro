@@ -120,9 +120,9 @@ export function configureApp(app: NestExpressApplication): void {
 
   if (!isProduction || process.env.ENABLE_SWAGGER === 'true') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('Shapeiro API')
+      .setTitle('Shape On API')
       .setDescription(
-        'API do Shapeiro: sistema gratuito e self-hosted para uma academia',
+        'API do Shape On: gestão de academias por assinatura',
       )
       .setVersion('1.0.0')
       .addBearerAuth()

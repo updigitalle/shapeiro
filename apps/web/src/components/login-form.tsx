@@ -138,7 +138,7 @@ export function LoginView() {
       <header className="relative z-10 px-4 py-4 sm:px-8">
         <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-3">
-            <ShapeiroMark className="h-9 w-9 shrink-0 text-[var(--shapeiro-accent)]" />
+            <ShapeiroMark className="h-9 w-9 shrink-0 text-[#eef3ea]" />
             <div>
               <p className="font-display text-[17px] font-bold leading-none tracking-[-0.01em] text-white">
                 {ptBR.brand.name}
@@ -166,7 +166,7 @@ export function LoginView() {
                 className="absolute inset-0 h-full w-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/25" />
-              <div className="absolute inset-0 bg-gradient-to-br from-[var(--shapeiro-accent)]/35 via-transparent to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-br from-[var(--shapeiro-brand)]/25 via-transparent to-transparent" />
               <div className="relative flex w-full flex-col justify-between gap-10 p-7 text-white sm:p-9">
                 <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white backdrop-blur-sm">
                   <LockIcon size={12} /> {ptBR.login.eyebrow}

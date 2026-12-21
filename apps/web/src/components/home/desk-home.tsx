@@ -32,7 +32,7 @@ export function CheckInHero({ checkIns, tz, tint = 'dark', compact = false, hide
           <div className="mt-2"><ChangePill value={percentChange(checkIns.today, checkIns.sameTimeLastWeek)} label={copy.vsLastWeek} /></div>
         </div>
         {!hideAction && hasPermission(user, PERMISSIONS.ACCESS_CHECKIN) && (
-          <Link href={ADMIN_ROUTES.checkin} className={`inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-medium hover:opacity-90 ${tint === 'dark' ? 'bg-[var(--shapeiro-accent)] text-white' : 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]'}`}>
+          <Link href={ADMIN_ROUTES.checkin} className={`inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-medium hover:opacity-90 ${tint === 'dark' ? 'bg-[var(--shapeiro-brand)] text-[var(--shapeiro-brand-on)]' : 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]'}`}>
             <DoorIcon size={16} /> {copy.doCheckIn}
           </Link>
         )}

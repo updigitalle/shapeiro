@@ -7,57 +7,63 @@
   --shapeiro-font-numeric: 'Barlow Condensed', 'Barlow', ui-sans-serif, system-ui, sans-serif;
 
   /* Superfícies em camadas calmas (herança direta do Rito) */
-  --shapeiro-paper: #f5f5f3;
-  --shapeiro-tray: #ebebe8;
+  --shapeiro-paper: #f3f5f1;
+  --shapeiro-tray: #e8ece5;
   --shapeiro-card: #ffffff;
-  --shapeiro-field: #f4f3f0;
-  --shapeiro-hover: #f2f1ee;
-  --shapeiro-sidebar: #fafaf8;
-  /* Barra lateral em grafite, como o ícone do app (ADR-020) */
-  --shapeiro-rail: #18191d;
-  --shapeiro-rail-ink: #f4f2ee;
-  --shapeiro-rail-muted: rgba(244, 242, 238, 0.56);
+  --shapeiro-field: #f1f4ee;
+  --shapeiro-hover: #eef2ea;
+  --shapeiro-sidebar: #f9faf7;
+  /* Barra lateral em grafite esverdeado, como o ícone do app */
+  --shapeiro-rail: #0f1412;
+  --shapeiro-rail-ink: #eef3ea;
+  --shapeiro-rail-muted: rgba(238, 243, 234, 0.58);
   --shapeiro-rail-hover: rgba(255, 255, 255, 0.06);
   --shapeiro-rail-line: rgba(255, 255, 255, 0.08);
-  --shapeiro-rail-active: rgba(235, 109, 78, 0.16);
+  --shapeiro-rail-active: rgba(200, 242, 58, 0.13);
 
   /* Tinta e divisores */
-  --shapeiro-ink: #16181d;
-  --shapeiro-ink-soft: #454954;
-  --shapeiro-ink-muted: #666a72;
-  --shapeiro-border: rgba(22, 24, 29, 0.08);
-  --shapeiro-border-strong: rgba(22, 24, 29, 0.16);
-  --shapeiro-track: rgba(22, 24, 29, 0.11);
+  --shapeiro-ink: #121714;
+  --shapeiro-ink-soft: #414a44;
+  --shapeiro-ink-muted: #5f6862;
+  --shapeiro-border: rgba(18, 23, 20, 0.08);
+  --shapeiro-border-strong: rgba(18, 23, 20, 0.16);
+  --shapeiro-track: rgba(18, 23, 20, 0.1);
 
   /* Cartão escuro único de foco */
-  --shapeiro-focus-start: #181a20;
-  --shapeiro-focus-end: #242730;
-  --shapeiro-focus-ink: #f5f5f3;
-  --shapeiro-focus-muted: rgba(245, 245, 243, 0.68);
+  --shapeiro-focus-start: #121815;
+  --shapeiro-focus-end: #1c2420;
+  --shapeiro-focus-ink: #f1f5ee;
+  --shapeiro-focus-muted: rgba(241, 245, 238, 0.68);
   --shapeiro-focus-border: rgba(255, 255, 255, 0.12);
   --shapeiro-focus-chip: rgba(255, 255, 255, 0.09);
 
-  /* Semântica contida e White Label */
-  --shapeiro-accent: #d95838;
-  --shapeiro-accent-bg: rgba(217, 88, 56, 0.11);
-  --shapeiro-brand-primary: var(--shapeiro-accent);
-  --shapeiro-positive: #267d4c;
-  --shapeiro-positive-bg: rgba(38, 125, 76, 0.11);
-  --shapeiro-warning: #b97316;
+  /* Marca Shape On: verde-limão. `brand` pinta superfícies (com texto `brand-on`),
+     `brand-ink` é a versão legível sobre fundo claro (texto, ícones, traços). */
+  --shapeiro-brand: #c8f23a;
+  --shapeiro-brand-on: #10160c;
+  --shapeiro-brand-ink: #3d6b12;
+  --shapeiro-brand-soft: rgba(200, 242, 58, 0.22);
+  /* `accent` é o sinal de atenção: erro, atraso, falta, queda. */
+  --shapeiro-accent: #c83c2f;
+  --shapeiro-accent-bg: rgba(200, 60, 47, 0.1);
+  --shapeiro-brand-primary: var(--shapeiro-brand);
+  --shapeiro-positive: #23784b;
+  --shapeiro-positive-bg: rgba(35, 120, 75, 0.11);
+  --shapeiro-warning: #a86610;
   --shapeiro-warning-bg: rgba(185, 115, 22, 0.12);
   --shapeiro-pure-white: #ffffff;
 
   /* Sombras na cor da tinta (sem vidro borrado) */
-  --shapeiro-shadow-card: 0 1px 0 rgba(22, 24, 29, 0.03), 0 12px 28px -24px rgba(22, 24, 29, 0.28);
-  --shapeiro-shadow-menu: 0 20px 44px -20px rgba(22, 24, 29, 0.32);
-  --shapeiro-shadow-active: 0 6px 16px -10px rgba(22, 24, 29, 0.35);
-  --shapeiro-overlay: rgba(16, 18, 22, 0.44);
+  --shapeiro-shadow-card: 0 1px 0 rgba(18, 23, 20, 0.03), 0 14px 30px -24px rgba(18, 23, 20, 0.3);
+  --shapeiro-shadow-menu: 0 20px 44px -20px rgba(18, 23, 20, 0.32);
+  --shapeiro-shadow-active: 0 6px 16px -10px rgba(18, 23, 20, 0.35);
+  --shapeiro-overlay: rgba(10, 14, 12, 0.46);
 
   /* Alternador de tema */
   --shapeiro-switch-bg: #ffffff;
-  --shapeiro-switch-thumb: #16181d;
+  --shapeiro-switch-thumb: #121714;
   --shapeiro-switch-icon: #ffffff;
-  --shapeiro-switch-inactive: #666a72;
+  --shapeiro-switch-inactive: #5f6862;
 
   /* Raios estruturais */
   --shapeiro-radius-tray: 28px;
@@ -65,63 +71,67 @@
   --shapeiro-radius-control: 14px;
   --shapeiro-radius-pill: 9999px;
   /* Séries de gráfico (validadas para daltonismo e contraste; ver ADR-018). Uma série só usa a marca. */
-  --shapeiro-series-1: #0e7499;
-  --shapeiro-series-2: #d95838;
+  --shapeiro-series-1: #23784b;
+  --shapeiro-series-2: #8fbf1f;
   /* Tons dos cartões: uma família quente na cor da marca (ADR-018).
      grafite = o destaque da tela · marca = número principal · rosado = só dinheiro/prazo atrasado · areia = neutro */
-  --shapeiro-tint-dark: #1d1e22;
-  --shapeiro-tint-dark-ink: #f6f4f0;
-  --shapeiro-tint-dark-muted: rgba(246, 244, 240, 0.66);
-  --shapeiro-tint-brand: #fde4d6;
-  --shapeiro-tint-brand-ink: #8a3518;
-  --shapeiro-tint-rose: #fbe1dc;
-  --shapeiro-tint-rose-ink: #9b2f22;
-  --shapeiro-tint-sand: #efede9;
-  --shapeiro-tint-sand-ink: #55514a;
+  --shapeiro-tint-dark: #121815;
+  --shapeiro-tint-dark-ink: #f1f5ee;
+  --shapeiro-tint-dark-muted: rgba(241, 245, 238, 0.66);
+  --shapeiro-tint-brand: #c8f23a;
+  --shapeiro-tint-brand-ink: #2c4a0c;
+  --shapeiro-tint-rose: #fbe3df;
+  --shapeiro-tint-rose-ink: #962a20;
+  --shapeiro-tint-sand: #e9eee5;
+  --shapeiro-tint-sand-ink: #4b544d;
 }
 
 html.tema-escuro,
 [data-theme='dark'],
 .dark {
-  --shapeiro-paper: #0b0d12;
-  --shapeiro-tray: #13161c;
-  --shapeiro-card: #1b1f27;
-  --shapeiro-series-1: #45a8cc;
-  --shapeiro-series-2: #eb6d4e;
-  /* No escuro o cartão de destaque inverte: papel claro com tinta escura */
-  --shapeiro-tint-dark: #f1ede6;
-  --shapeiro-tint-dark-ink: #16181d;
-  --shapeiro-tint-dark-muted: rgba(22, 24, 29, 0.64);
-  --shapeiro-tint-brand: #3a2419;
-  --shapeiro-tint-brand-ink: #f6ad8c;
-  --shapeiro-tint-rose: #3b201e;
-  --shapeiro-tint-rose-ink: #f29d8f;
-  --shapeiro-tint-sand: #22262d;
-  --shapeiro-tint-sand-ink: #c6c3bc;
-  --shapeiro-field: #232833;
-  --shapeiro-hover: #252b37;
-  --shapeiro-sidebar: #11141a;
-  --shapeiro-rail: #121418;
+  --shapeiro-paper: #0a0d0b;
+  --shapeiro-tray: #111512;
+  --shapeiro-card: #171d19;
+  --shapeiro-series-1: #4fbf8a;
+  --shapeiro-series-2: #c8f23a;
+  /* No escuro o cartão de destaque vira verde-limão com tinta escura */
+  --shapeiro-tint-dark: #c8f23a;
+  --shapeiro-tint-dark-ink: #10160c;
+  --shapeiro-tint-dark-muted: rgba(16, 22, 12, 0.66);
+  --shapeiro-tint-brand: #24301a;
+  --shapeiro-tint-brand-ink: #d6f37e;
+  --shapeiro-tint-rose: #351d1a;
+  --shapeiro-tint-rose-ink: #f2a093;
+  --shapeiro-tint-sand: #1d241f;
+  --shapeiro-tint-sand-ink: #c0c9c1;
+  --shapeiro-field: #1f2621;
+  --shapeiro-hover: #222a25;
+  --shapeiro-sidebar: #0f1310;
+  --shapeiro-rail: #0c100e;
   --shapeiro-rail-line: rgba(255, 255, 255, 0.07);
 
-  --shapeiro-ink: #f1efeb;
-  --shapeiro-ink-soft: #c7cbd3;
-  --shapeiro-ink-muted: #9ba1ac;
+  --shapeiro-ink: #eef3ea;
+  --shapeiro-ink-soft: #c4cdc5;
+  --shapeiro-ink-muted: #96a199;
   --shapeiro-border: rgba(255, 255, 255, 0.08);
   --shapeiro-border-strong: rgba(255, 255, 255, 0.16);
   --shapeiro-track: rgba(255, 255, 255, 0.12);
 
-  --shapeiro-focus-start: #222631;
-  --shapeiro-focus-end: #151820;
-  --shapeiro-focus-ink: #f5f5f3;
-  --shapeiro-focus-muted: rgba(245, 245, 243, 0.68);
+  --shapeiro-focus-start: #1e2722;
+  --shapeiro-focus-end: #131815;
+  --shapeiro-focus-ink: #f1f5ee;
+  --shapeiro-focus-muted: rgba(241, 245, 238, 0.68);
   --shapeiro-focus-border: rgba(255, 255, 255, 0.12);
   --shapeiro-focus-chip: rgba(255, 255, 255, 0.08);
 
-  --shapeiro-accent: #eb6d4e;
-  --shapeiro-accent-bg: rgba(235, 109, 78, 0.16);
-  --shapeiro-brand-primary: var(--shapeiro-accent);
-  --shapeiro-positive: #47b575;
+  --shapeiro-brand: #c8f23a;
+  --shapeiro-brand-on: #10160c;
+  --shapeiro-brand-ink: #c8f23a;
+  --shapeiro-brand-soft: rgba(200, 242, 58, 0.14);
+  --shapeiro-accent: #f0705f;
+  --shapeiro-accent-bg: rgba(240, 112, 95, 0.15);
+  --shapeiro-brand-primary: var(--shapeiro-brand);
+  --shapeiro-positive: #4fbf8a;
   --shapeiro-positive-bg: rgba(71, 181, 117, 0.15);
   --shapeiro-warning: #e09b3e;
   --shapeiro-warning-bg: rgba(224, 155, 62, 0.16);
@@ -131,10 +141,10 @@ html.tema-escuro,
   --shapeiro-shadow-active: 0 6px 16px -10px rgba(0, 0, 0, 0.6);
   --shapeiro-overlay: rgba(5, 7, 10, 0.68);
 
-  --shapeiro-switch-bg: #1b1f27;
-  --shapeiro-switch-thumb: #f1efeb;
-  --shapeiro-switch-icon: #16181d;
-  --shapeiro-switch-inactive: #9ba1ac;
+  --shapeiro-switch-bg: #171d19;
+  --shapeiro-switch-thumb: #eef3ea;
+  --shapeiro-switch-icon: #121714;
+  --shapeiro-switch-inactive: #96a199;
 }
 
 /* Troca instantânea de tema sem arrasto entre superfícies */

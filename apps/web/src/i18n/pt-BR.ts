@@ -5,8 +5,8 @@ import { opsPtBR } from './ops.pt-BR';
 
 export const ptBR = {
   brand: {
-    name: 'Shapeiro',
-    tagline: 'Sistema gratuito para academias, instalado no seu servidor',
+    name: 'Shape On',
+    tagline: 'Gestão completa para academias, do check-in ao caixa',
     portalAdmin: 'Portal Administrativo',
   },
   common: {
@@ -124,7 +124,7 @@ export const ptBR = {
   },
   login: {
     eyebrow: 'Acesso seguro',
-    title: 'Entrar no Shapeiro',
+    title: 'Entrar no Shape On',
     subtitle: 'Use o e-mail e a senha que a academia cadastrou para você.',
     focusTitle: 'Bora treinar a gestão',
     focusDescription:

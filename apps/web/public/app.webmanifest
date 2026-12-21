@@ -1,15 +1,15 @@
 {
-  "name": "Shapeiro — App do aluno",
-  "short_name": "Shapeiro",
-  "description": "Sistema gratuito para academias: alunos, treinos, avaliação física, mensalidades e caixa.",
+  "name": "Shape On — App do aluno",
+  "short_name": "Shape On",
+  "description": "Gestão completa para academias: alunos, treinos, avaliação física, mensalidades e caixa.",
   "lang": "pt-BR",
   "id": "/app",
   "start_url": "/app",
   "scope": "/app",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f5f5f3",
-  "theme_color": "#f5f5f3",
+  "background_color": "#f3f5f1",
+  "theme_color": "#f3f5f1",
   "icons": [
     {
       "src": "/icon.svg",

@@ -12,9 +12,9 @@ import { CardArt, SlashMark, type MachineName } from '../machine-art';
 export type StatTint = 'dark' | 'brand' | 'rose' | 'sand' | 'plain';
 
 export const TINT_SURFACE: Record<StatTint, string> = {
-  dark: 'bg-[var(--shapeiro-tint-dark)] text-[var(--shapeiro-tint-dark-ink)]',
-  brand: 'bg-[var(--shapeiro-tint-brand)] text-[var(--shapeiro-ink)]',
-  rose: 'bg-[var(--shapeiro-tint-rose)] text-[var(--shapeiro-ink)]',
+  dark: 'bg-[var(--shapeiro-tint-dark)] text-[var(--shapeiro-tint-dark-ink)] [--shapeiro-art:var(--shapeiro-brand)] dark:[--shapeiro-art:#3d6b12]',
+  brand: 'bg-[var(--shapeiro-tint-brand)] text-[var(--shapeiro-ink)] [--shapeiro-art:var(--shapeiro-tint-brand-ink)] dark:[--shapeiro-art:var(--shapeiro-brand)]',
+  rose: 'bg-[var(--shapeiro-tint-rose)] text-[var(--shapeiro-ink)] [--shapeiro-art:var(--shapeiro-accent)]',
   sand: 'bg-[var(--shapeiro-tint-sand)] text-[var(--shapeiro-ink)]',
   plain: 'bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink)] border border-[var(--shapeiro-border)]',
 };
@@ -51,16 +51,16 @@ export interface StatTileProps {
 export function StatTile({ label, value, hint, tint = 'plain', art, onClick, active, className, testId }: StatTileProps) {
   const body = (
     <>
-      {art && <CardArt name={art} width={108} lineOpacity={tint === 'dark' ? 0.45 : 0.32} className="-bottom-4 -right-3 origin-bottom-right scale-[0.72] sm:scale-100" />}
+      {art && <CardArt name={art} width={168} lineOpacity={tint === 'dark' ? 0.62 : 0.55} className="-bottom-9 -right-7 origin-bottom-right scale-[0.5] sm:scale-[0.78] xl:scale-[0.9]" />}
       <span className="flex items-start justify-between gap-3">
         <span className="text-[13px] font-semibold leading-tight tracking-[-0.01em] sm:text-[14px]">{label}</span>
         <SlashMark />
       </span>
       <span className={cn(STAT_NUMBER, 'pt-2 text-[clamp(30px,3.6vw,52px)] sm:pt-3')}>{value}</span>
-      <span className={cn('min-h-[18px] text-[12px] leading-snug sm:max-w-[70%] sm:text-[12.5px]', TINT_SOFT[tint])}>{hint}</span>
+      <span className={cn('min-h-[18px] max-w-[78%] sm:max-w-[56%] text-[12px] leading-snug sm:text-[12.5px]', TINT_SOFT[tint])}>{hint}</span>
     </>
   );
-  const base = cn('relative isolate flex min-h-[148px] min-w-0 flex-col gap-1.5 overflow-hidden rounded-[22px] p-4 sm:min-h-[168px] sm:p-5 text-left', TINT_SURFACE[tint],
+  const base = cn('relative isolate flex min-h-[156px] min-w-0 flex-col gap-1.5 overflow-hidden rounded-[22px] p-4 sm:min-h-[184px] sm:p-5 text-left', TINT_SURFACE[tint],
     active && 'ring-2 ring-[var(--shapeiro-ink)] ring-offset-2 ring-offset-[var(--shapeiro-paper)]', className);
   return onClick ? (
     <button type="button" onClick={onClick} aria-pressed={active} className={cn(base, 'transition-[filter] hover:brightness-[0.97]')} data-testid={testId}>{body}</button>

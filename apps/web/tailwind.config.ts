@@ -22,6 +22,8 @@ const config: Config = {
         'line-strong': 'var(--shapeiro-border-strong)',
         accent: 'var(--shapeiro-accent)',
         brand: 'var(--shapeiro-brand-primary)',
+        'brand-ink': 'var(--shapeiro-brand-ink)',
+        'brand-on': 'var(--shapeiro-brand-on)',
         positive: 'var(--shapeiro-positive)',
         warning: 'var(--shapeiro-warning)',
       },

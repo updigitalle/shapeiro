@@ -204,7 +204,7 @@ export function AgendaView() {
                   return (
                     <button key={d} type="button" onClick={() => pickDay(d)} aria-pressed={isSel} data-testid={`agenda-day-${d}`}
                       title={isSel ? copy.clearDay : copy.pickDay}
-                      className={`mx-0.5 mb-2 rounded-[14px] py-2 text-center transition-colors ${d === today ? 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]' : 'text-[var(--shapeiro-ink-soft)] hover:bg-[var(--shapeiro-hover)]'} ${isSel ? 'ring-2 ring-[var(--shapeiro-accent)] ring-offset-1 ring-offset-[var(--shapeiro-card)]' : ''}`}>
+                      className={`mx-0.5 mb-2 rounded-[14px] py-2 text-center transition-colors ${d === today ? 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]' : 'text-[var(--shapeiro-ink-soft)] hover:bg-[var(--shapeiro-hover)]'} ${isSel ? 'ring-2 ring-[var(--shapeiro-brand-ink)] ring-offset-1 ring-offset-[var(--shapeiro-card)]' : ''}`}>
                       <div className="text-[11px] uppercase tracking-wide opacity-80">{copy.weekdays[(i + 1) % 7]}</div>
                       <div className="font-display text-[18px] font-semibold tabular-nums">{Number(d.slice(8))}</div>
                     </button>
@@ -245,8 +245,8 @@ export function AgendaView() {
                 return (
                   <section key={d} className={`transition-opacity ${dimmed ? 'opacity-35' : ''}`}>
                     <button type="button" onClick={() => pickDay(d)} aria-pressed={isSel} data-testid={`agenda-day-${d}`}
-                      className={`mb-2 flex w-full items-center gap-2 rounded-[10px] px-1 py-1 text-left text-[13px] font-semibold transition-colors hover:bg-[var(--shapeiro-hover)] ${isSel ? 'text-[var(--shapeiro-accent)]' : d === today ? 'text-[var(--shapeiro-accent)]' : 'text-[var(--shapeiro-ink-soft)]'}`}>
-                      {isSel && <span className="h-3.5 w-1 rounded-full bg-[var(--shapeiro-accent)]" />}
+                      className={`mb-2 flex w-full items-center gap-2 rounded-[10px] px-1 py-1 text-left text-[13px] font-semibold transition-colors hover:bg-[var(--shapeiro-hover)] ${isSel ? 'text-[var(--shapeiro-accent)]' : d === today ? 'text-[var(--shapeiro-brand-ink)]' : 'text-[var(--shapeiro-ink-soft)]'}`}>
+                      {isSel && <span className="h-3.5 w-1 rounded-full bg-[var(--shapeiro-brand-ink)]" />}
                       {copy.weekdaysLong[(i + 1) % 7]}, {dayMonth(d)}{d === today ? ` · ${copy.today}` : ''}
                     </button>
                     <div className="flex flex-col gap-2">{list.map((o) => block(o, { position: 'relative', minHeight: 64 }))}</div>

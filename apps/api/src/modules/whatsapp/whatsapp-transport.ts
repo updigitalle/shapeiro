@@ -114,7 +114,7 @@ export class QrCodeTransport extends WaTransport implements OnModuleDestroy {
       const web = await b.fetchLatestWaWebVersion({}).catch(() => null);
       const version = web?.isLatest ? web.version : (await b.fetchLatestBaileysVersion().catch(() => null))?.version;
       const socket = b.makeWASocket({
-        ...(version ? { version } : {}), auth: state, logger: silent, browser: b.Browsers.macOS('Shapeiro'),
+        ...(version ? { version } : {}), auth: state, logger: silent, browser: b.Browsers.macOS('Shape On'),
         markOnlineOnConnect: false, syncFullHistory: false,
       });
       session.socket = socket;

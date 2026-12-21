@@ -244,7 +244,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 border-b border-[var(--shapeiro-border)] bg-[var(--shapeiro-paper)] px-4 py-3 sm:px-8">
           <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4">
             <Link href="/" className="flex items-center gap-3">
-              <ShapeiroMark className="h-9 w-9 shrink-0 text-[var(--shapeiro-accent)]" />
+              <ShapeiroMark className="h-9 w-9 shrink-0 text-[var(--shapeiro-ink)]" />
               <span>
                 <span className="block font-display text-[17px] font-bold leading-none tracking-[-0.01em]">
                   {ptBR.brand.name}
@@ -462,7 +462,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <>
       <div className="flex items-center gap-3 px-2 pb-5 pt-1">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-[var(--shapeiro-rail-hover)] ring-1 ring-[var(--shapeiro-rail-line)]">
-          <ShapeiroMark className="h-7 w-7 text-[var(--shapeiro-accent)]" />
+          <ShapeiroMark className="h-7 w-7 text-[var(--shapeiro-rail-ink)]" />
         </span>
         {!isCompact && (
           <div className="min-w-0">
@@ -486,7 +486,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           >
             {!isCompact && (
               <p className="flex items-center gap-1.5 px-2.5 pb-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--shapeiro-rail-muted)]">
-                <span aria-hidden="true" className="text-[var(--shapeiro-accent)]">{'//'}</span>
+                <span aria-hidden="true" className="text-[var(--shapeiro-brand)]">{'//'}</span>
                 {ptBR.shell.navGroups[groupKey]}
               </p>
             )}
@@ -510,13 +510,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
                         : 'text-[var(--shapeiro-rail-muted)] hover:bg-[var(--shapeiro-rail-hover)] hover:text-[var(--shapeiro-rail-ink)]'}`}
                       style={{ justifyContent: isCompact ? 'center' : 'space-between' }}
                     >
-                      {isActive && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-[var(--shapeiro-accent)]" />}
+                      {isActive && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-[var(--shapeiro-brand)]" />}
                       <span className="flex min-w-0 items-center gap-2.5">
-                        <span className={`shrink-0 ${isActive ? 'text-[var(--shapeiro-accent)]' : ''}`}>{item.icon}</span>
+                        <span className={`shrink-0 ${isActive ? 'text-[var(--shapeiro-brand)]' : ''}`}>{item.icon}</span>
                         {!isCompact && <span className="truncate">{item.label}</span>}
                       </span>
                       {!isCompact && item.badge && (
-                        <span className="inline-flex h-5 min-w-[22px] items-center justify-center rounded-full bg-[var(--shapeiro-accent)] px-1.5 text-[12px] font-semibold tabular-nums text-white">
+                        <span className="inline-flex h-5 min-w-[22px] items-center justify-center rounded-full bg-[var(--shapeiro-brand)] px-1.5 text-[12px] font-semibold tabular-nums text-[var(--shapeiro-brand-on)]">
                           {item.badge}
                         </span>
                       )}
@@ -533,7 +533,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           className="flex items-center gap-2.5 rounded-[16px] bg-[var(--shapeiro-rail-hover)] p-2"
           style={{ justifyContent: isCompact ? 'center' : 'flex-start' }}
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--shapeiro-accent)] font-display text-[13px] font-bold text-white">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--shapeiro-brand)] font-display text-[13px] font-bold text-[var(--shapeiro-brand-on)]">
             {getInitials(userName)}
           </span>
           {!isCompact && (

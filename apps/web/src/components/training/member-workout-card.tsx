@@ -25,7 +25,7 @@ const DAY_CHIP = [
   'bg-[var(--shapeiro-tint-dark)] text-[var(--shapeiro-tint-dark-ink)]',
   'bg-[var(--shapeiro-tint-brand)] text-[var(--shapeiro-tint-brand-ink)]',
   'bg-[var(--shapeiro-tint-sand)] text-[var(--shapeiro-tint-sand-ink)]',
-  'bg-[var(--shapeiro-accent)] text-white',
+  'bg-[var(--shapeiro-brand)] text-[var(--shapeiro-brand-on)]',
 ] as const;
 
 /**

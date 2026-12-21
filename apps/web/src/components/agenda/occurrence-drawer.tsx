@@ -144,7 +144,7 @@ function BookMember({ disabled, taken, onPick }: { disabled: boolean; taken: Set
                 className="flex w-full items-center gap-3 rounded-[12px] px-2 py-1.5 text-left hover:bg-[var(--shapeiro-hover)] disabled:opacity-50">
                 <Avatar name={m.socialName || m.fullName} size={28} />
                 <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--shapeiro-ink)]">{m.socialName || m.fullName}</span>
-                <span className="text-[12px] font-medium text-[var(--shapeiro-accent)]">{copy.book}</span>
+                <span className="text-[12px] font-medium text-[var(--shapeiro-brand-ink)]">{copy.book}</span>
               </button>
             </li>
           ))}

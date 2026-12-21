@@ -93,7 +93,7 @@ function Enroll({ type, kind, personId, devices, onClose, onChanged, onCardSaved
                 )}
                 {type === 'face' && (
                   <label className="flex items-start gap-3 rounded-[16px] bg-[var(--shapeiro-field)] p-4 text-[14px] text-[var(--shapeiro-ink)]">
-                    <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--shapeiro-accent)]" data-testid="enroll-consent" />{copy.consent}
+                    <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--shapeiro-brand-ink)]" data-testid="enroll-consent" />{copy.consent}
                   </label>
                 )}
                 <div><Button variant="accent" disabled={type === 'face' && !consent} data-testid="enroll-start"

@@ -102,6 +102,10 @@
 /* Esmaece o pé da lista para mostrar que tem mais embaixo (o último item tem folga para sair do esmaecido). */
 .shapeiro-scroll-fade { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), rgba(0, 0, 0, 0.18)); mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), rgba(0, 0, 0, 0.18)); }
 
+/* Seleção de texto e cursor na cor da marca. */
+::selection { background: var(--shapeiro-brand); color: var(--shapeiro-brand-on); }
+input, textarea { caret-color: var(--shapeiro-brand-ink); }
+
 /* Impressão das fichas (treino e avaliação): só o papel, sempre claro. */
 @media print {
   @page { size: A4; margin: 12mm; }
@@ -115,19 +119,21 @@
     --shapeiro-ink-muted: #6b6e76;
     --shapeiro-border: #e2e2de;
     --shapeiro-border-strong: #b9b9b3;
-    --shapeiro-accent: #d95838;
-    --shapeiro-positive: #267d4c;
-    --shapeiro-tint-dark: #1d1e22;
-    --shapeiro-tint-dark-ink: #f6f4f0;
-    --shapeiro-tint-dark-muted: rgba(246, 244, 240, 0.66);
-    --shapeiro-tint-brand: #fde4d6;
-    --shapeiro-tint-brand-ink: #8a3518;
+    --shapeiro-accent: #c83c2f;
+    --shapeiro-brand: #c8f23a;
+    --shapeiro-brand-ink: #3d6b12;
+    --shapeiro-positive: #23784b;
+    --shapeiro-tint-dark: #121815;
+    --shapeiro-tint-dark-ink: #f1f5ee;
+    --shapeiro-tint-dark-muted: rgba(241, 245, 238, 0.66);
+    --shapeiro-tint-brand: #c8f23a;
+    --shapeiro-tint-brand-ink: #2c4a0c;
     --shapeiro-tint-rose: #fbe1dc;
     --shapeiro-tint-rose-ink: #9b2f22;
     --shapeiro-tint-sand: #efede9;
     --shapeiro-tint-sand-ink: #55514a;
-    --shapeiro-series-1: #0e7499;
-    --shapeiro-series-2: #d95838;
+    --shapeiro-series-1: #23784b;
+    --shapeiro-series-2: #8fbf1f;
   }
   body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   [data-toast], [role='status'] { display: none !important; }
@@ -140,7 +146,7 @@
   z-index: 0;
   overflow: hidden;
   background:
-    radial-gradient(130% 120% at 100% 0%, #1c1016 0%, transparent 52%),
+    radial-gradient(130% 120% at 100% 0%, #121a12 0%, transparent 52%),
     radial-gradient(120% 120% at 0% 100%, #101119 0%, transparent 55%),
     linear-gradient(160deg, #0c0b10 0%, #09090c 100%);
 }
@@ -179,7 +185,7 @@
   left: -10vw;
   top: -12vw;
   opacity: 0.5;
-  background: radial-gradient(circle at 50% 50%, #e2623c, transparent 68%);
+  background: radial-gradient(circle at 50% 50%, #9fd22a, transparent 68%);
   animation: auth-drift-1 19s ease-in-out infinite;
 }
 .auth-blob-2 {
@@ -188,7 +194,7 @@
   right: -8vw;
   top: 4vw;
   opacity: 0.38;
-  background: radial-gradient(circle at 50% 50%, #c23a2a, transparent 68%);
+  background: radial-gradient(circle at 50% 50%, #2f8f6b, transparent 68%);
   animation: auth-drift-2 23s ease-in-out infinite;
 }
 .auth-blob-3 {
@@ -197,7 +203,7 @@
   left: 24vw;
   bottom: -20vw;
   opacity: 0.28;
-  background: radial-gradient(circle at 50% 50%, #4b45c7, transparent 70%);
+  background: radial-gradient(circle at 50% 50%, #1f5f4a, transparent 70%);
   animation: auth-drift-3 27s ease-in-out infinite;
 }
 @keyframes auth-drift-1 {

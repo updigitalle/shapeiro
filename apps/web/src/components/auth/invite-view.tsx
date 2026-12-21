@@ -47,7 +47,7 @@ export function InviteView({ token }: { token: string }) {
         {done ? (
           <>
             <p className="text-[14px] text-[var(--shapeiro-ink)]">{copy.done}</p>
-            <Link href="/login" className="text-[14px] font-semibold text-[var(--shapeiro-accent)] underline">{copy.toLogin}</Link>
+            <Link href="/login" className="text-[14px] font-semibold text-[var(--shapeiro-brand-ink)] underline">{copy.toLogin}</Link>
           </>
         ) : info && (
           <form onSubmit={submit} className="flex flex-col gap-4">

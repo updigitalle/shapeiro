@@ -152,7 +152,7 @@ function DeviceForm({ device, onClose, onCreated, onSaved }: {
             <legend className="mb-1.5 text-[13px] font-medium text-[var(--shapeiro-ink-soft)]">{f.kind}</legend>
             {ACCESS_DEVICE_KINDS.map((k) => (
               <label key={k} className={`flex cursor-pointer gap-3 rounded-[16px] border p-3.5 ${kind === k ? 'border-[var(--shapeiro-ink)]' : 'border-[var(--shapeiro-border)] hover:border-[var(--shapeiro-border-strong)]'}`}>
-                <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} className="mt-1 accent-[var(--shapeiro-accent)]" data-testid={`turnstile-kind-${k}`} />
+                <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} className="mt-1 accent-[var(--shapeiro-brand-ink)]" data-testid={`turnstile-kind-${k}`} />
                 <span>
                   <span className="block text-[14.5px] font-semibold text-[var(--shapeiro-ink)]">{copy.kind[k]}</span>
                   <span className="block text-[13px] text-[var(--shapeiro-ink-muted)]">{copy.kindHint[k]}</span>
@@ -192,7 +192,7 @@ function PairingDrawer({ pairing, linked, onClose }: { pairing: { name: string; 
           ))}
         </ol>
         <a href="/catraca/shapeiro-catraca.zip" download data-testid="turnstile-download"
-          className="inline-flex h-11 w-fit items-center rounded-full bg-[var(--shapeiro-accent)] px-5 text-[14px] font-medium text-white hover:opacity-90">{p.download}</a>
+          className="inline-flex h-11 w-fit items-center rounded-full bg-[var(--shapeiro-brand)] px-5 text-[14px] font-medium text-[var(--shapeiro-brand-on)] hover:opacity-90">{p.download}</a>
         <div className="flex flex-col gap-2">
           <label className="text-[13px] font-medium text-[var(--shapeiro-ink-soft)]" htmlFor="pairing-code">{p.code}</label>
           <textarea id="pairing-code" readOnly rows={5} value={pairing.code} data-testid="turnstile-code" onFocus={(e) => e.currentTarget.select()}

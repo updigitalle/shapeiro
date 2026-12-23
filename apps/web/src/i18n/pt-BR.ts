@@ -109,7 +109,6 @@ export const ptBR = {
   home: {
     description:
       'Recepção, mensalidades e caixa, treinos, avaliação física com manequim 3D, evolução dos alunos, CrossFit e app do aluno.',
-    endpointLabel: 'Endpoint configurado',
   },
   invite: {
     title: 'Seu acesso a {organization}',

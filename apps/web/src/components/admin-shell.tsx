@@ -43,7 +43,7 @@ import {
   XIcon,
 } from '@shapeiro/ui';
 import { ptBR } from '../i18n';
-import { API_BASE_URL, ShapeiroApiError } from '../lib/api-client';
+import { ShapeiroApiError } from '../lib/api-client';
 import { WA_READ_EVENT, whatsappApi } from '../lib/api-crm';
 import { CHAT_READ_EVENT, teamChatApi } from '../lib/api-ops';
 import { getInitials } from '../lib/format';
@@ -261,7 +261,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <main className="mx-auto flex max-w-[820px] flex-col gap-5 px-4 py-10 sm:px-8">
           <BandCard
             title={ptBR.brand.portalAdmin}
-            subtitle={`${ptBR.home.endpointLabel}: ${API_BASE_URL}`}
             icon={<BuildingIcon size={18} />}
           >
             <ErrorState

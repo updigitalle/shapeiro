@@ -15,7 +15,7 @@ import {
   LockIcon,
 } from '@shapeiro/ui';
 import { ptBR } from '../i18n';
-import { API_BASE_URL, ShapeiroApiError } from '../lib/api-client';
+import { ShapeiroApiError } from '../lib/api-client';
 import { useSession } from './session-provider';
 import { ThemeSwitch } from './theme-switch';
 import { ShapeiroMark } from './brand/shapeiro-mark';
@@ -282,11 +282,6 @@ export function LoginView() {
           </div>
         </div>
       </main>
-
-      <footer className="relative z-10 px-4 pb-6 text-center text-[11px] text-white/40 sm:px-8">
-        API em{' '}
-        <code className="rounded bg-white/10 px-1.5 py-0.5 text-white/55">{API_BASE_URL}</code>
-      </footer>
     </div>
   );
 }

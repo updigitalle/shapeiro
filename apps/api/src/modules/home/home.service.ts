@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { SetupStatus } from '@shapeiro/contracts';
 import {
-  HOME_COACH_CODES, PERMISSIONS, alertsForModules, memberFollowUpAlerts, usesWorkoutSheet,
+  HOME_COACH_CODES, PERMISSIONS, alertsForModules, isSubscriptionInForce, memberFollowUpAlerts, usesWorkoutSheet,
   type HomeBusiness, type HomeCheckIns, type HomeCoach, type HomeCoachCode, type HomeDesk, type HomeMember, type HomeSummary,
 } from '@shapeiro/contracts';
 import type { AuthenticatedUser } from '../../common/types/request-context';
@@ -37,14 +37,15 @@ export class HomeService {
 
   async setup(organizationId: string): Promise<SetupStatus> {
     const where = { organizationId };
-    const [org, rules, plans, team, members] = await Promise.all([
-      this.prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { document: true, supportPhone: true } }),
+    const [org, unitsWithPhone, rules, plans, team, members] = await Promise.all([
+      this.prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { document: true } }),
+      this.prisma.unit.count({ where: { ...where, deletedAt: null, phone: { not: null }, NOT: { phone: '' } } }),
       this.prisma.businessRuleChange.count({ where }),
       this.prisma.plan.count({ where: { ...where, deletedAt: null } }),
       this.prisma.user.count({ where: { ...where, deletedAt: null } }),
       this.prisma.member.count({ where: { ...where, deletedAt: null } }),
     ]);
-    return { academyData: Boolean(org.document?.trim() || org.supportPhone?.trim()), rules: rules > 0,
+    return { academyData: Boolean(org.document?.trim()) || unitsWithPhone > 0, rules: rules > 0,
       plans: plans > 0, team: team >= 2, firstMember: members > 0 };
   }
 
@@ -192,8 +193,7 @@ export class HomeService {
     const enabledModules = (await this.prisma.organizationModule.findMany({ where: { organizationId, enabled: true }, select: { moduleKey: true } }))
       .map((m) => m.moduleKey as string);
     const subs = await this.liveSubscriptions(organizationId);
-    const liveSubs = subs.filter((s) => LIVE_STATUSES.includes(s.status as never)
-      && (!(s.currentPeriodEnd ?? s.endsAt) || (s.currentPeriodEnd ?? s.endsAt)!.getTime() >= now.getTime()));
+    const liveSubs = subs.filter((s) => isSubscriptionInForce(s, now));
     const live = [...new Set(liveSubs.map((s) => s.memberId))];
     // Só cobra ficha de quem tem algum plano em vigor com musculação (CrossFit, pilates etc. seguem a aula)
     const needsSheet = new Set(liveSubs.filter((s) => usesWorkoutSheet(s.plan.planModalities.map((pm) => pm.modality.category))).map((s) => s.memberId));
@@ -302,7 +302,7 @@ export class HomeService {
       if (s.canceledAt && s.canceledAt.getTime() <= t) return false;
       const end = s.currentPeriodEnd ?? s.endsAt;
       const liveToday = LIVE_STATUSES.includes(s.status as never);
-      if (t === now.getTime()) return liveToday && (!end || end.getTime() >= t);
+      if (t === now.getTime()) return isSubscriptionInForce(s, now);
       // No passado: quem ainda está em vigor hoje estava em vigor (a renovação empurra o fim para frente);
       // quem já saiu, valia até o fim do último período.
       return liveToday || !end || end.getTime() >= t;
@@ -337,8 +337,7 @@ export class HomeService {
     const mix = new Map<string, number>();
     const counted = new Set<string>();
     for (const s of subs) {
-      const end = s.currentPeriodEnd ?? s.endsAt;
-      if (!LIVE_STATUSES.includes(s.status as never) || (end && end.getTime() < now.getTime()) || counted.has(s.memberId)) continue;
+      if (!isSubscriptionInForce(s, now) || counted.has(s.memberId)) continue;
       counted.add(s.memberId);
       mix.set(s.plan.name, (mix.get(s.plan.name) ?? 0) + 1);
     }

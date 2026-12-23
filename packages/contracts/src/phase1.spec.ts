@@ -8,6 +8,7 @@ import {
   CreateTeamMemberSchema,
   PERMISSION_CATALOG,
   RecordMemberConsentSchema,
+  isSubscriptionInForce,
   SignContractSchema,
   UpdateOrganizationModulesSchema,
 } from './index';
@@ -49,5 +50,22 @@ describe('@shapeiro/contracts — Fase 1', () => {
     expect(CreateContractSchema.parse(issue)).not.toHaveProperty('organizationId');
     expect(CreateContractSchema.safeParse({ ...issue, templateId: undefined }).success).toBe(false);
     expect(SignContractSchema.safeParse({ method: 'DIGITAL_ACCEPTANCE', signedByName: 'Maria Silva', accepted: false }).success).toBe(false);
+  });
+});
+
+describe('plano em vigor', () => {
+  const at = new Date('2026-12-23T12:00:00Z');
+  const base = { status: 'ACTIVE', autoRenew: true, currentPeriodEnd: '2026-12-10T23:59:59Z', endsAt: null };
+
+  it('plano que renova sozinho continua sendo do aluno com a mensalidade atrasada', () => {
+    expect(isSubscriptionInForce(base, at)).toBe(true);
+  });
+  it('plano com data para acabar termina no fim do período', () => {
+    expect(isSubscriptionInForce({ ...base, autoRenew: false }, at)).toBe(false);
+    expect(isSubscriptionInForce({ ...base, endsAt: '2026-12-10T23:59:59Z' }, at)).toBe(false);
+    expect(isSubscriptionInForce({ ...base, autoRenew: false, currentPeriodEnd: '2027-01-10T23:59:59Z' }, at)).toBe(true);
+  });
+  it('cancelado não está em vigor', () => {
+    expect(isSubscriptionInForce({ ...base, status: 'CANCELED', currentPeriodEnd: '2027-01-10T23:59:59Z' }, at)).toBe(false);
   });
 });

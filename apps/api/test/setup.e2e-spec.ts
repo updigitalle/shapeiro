@@ -65,7 +65,10 @@ describe('Primeiros passos do dono', () => {
     expect(await setup()).toMatchObject({ plans: true, rules: false });
     await call('put', '/business-rules').send({ settings: { cashDrawerFloatCents: 10000 } }).expect(200);
     await call('post', '/members').send({ fullName: 'Primeiro Aluno', phone: '38999990000' }).expect(201);
+    // O passo segue o telefone que a tela Academia mostra (o da unidade), não o de suporte
     await ctx.prisma.organization.update({ where: { id: orgId }, data: { supportPhone: '3833330000' } });
+    expect(await setup()).toMatchObject({ academyData: false });
+    await ctx.prisma.unit.updateMany({ where: { organizationId: orgId }, data: { phone: '3833330000' } });
     expect(await setup()).toEqual({ academyData: true, rules: true, plans: true, team: false, firstMember: true });
   });
 

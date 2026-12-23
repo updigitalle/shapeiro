@@ -115,6 +115,19 @@ describe('Início da equipe (HOME-01..HOME-05)', () => {
     expect(h.desk).not.toBeNull();
   });
 
+  it('HOME-06: aluno com a mensalidade atrasada continua contando como aluno da academia', async () => {
+    const sub = await ctx.prisma.subscription.findFirstOrThrow({ where: { memberId: members.bruno! } });
+    await ctx.prisma.subscription.update({ where: { id: sub.id }, data: { currentPeriodEnd: new Date(Date.now() - 10 * 86_400_000) } });
+    try {
+      const h = await home(owner);
+      expect(h.business!.activeMembers).toBe(2);
+      expect(h.business!.planMix).toEqual([{ planName: 'Mensal Início', count: 2 }]);
+      expect(h.coach!.activeMembers).toBe(2);
+    } finally {
+      await ctx.prisma.subscription.update({ where: { id: sub.id }, data: { currentPeriodEnd: sub.currentPeriodEnd } });
+    }
+  });
+
   it('HOME-04: perfil sem permissões abre o início vazio; sem login, 401', async () => {
     const h = await home(nobody);
     expect([h.checkIns, h.desk, h.coach, h.business]).toEqual([null, null, null, null]);

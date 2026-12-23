@@ -97,7 +97,7 @@ export function BusinessHome({ business, coach, desk, checkIns, today, tz }: {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12" data-testid="home-business">
       <PendingDiscounts />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-12 lg:grid-cols-4">
-        <Kpi tint="dark" art="kettlebell" href="/admin/alunos?situacao=ACTIVE" label={copy.activeMembers} value={String(business.activeMembers)} testId="home-kpi-active"
+        <Kpi tint="dark" art="kettlebell" href="/admin/alunos" label={copy.activeMembers} value={String(business.activeMembers)} testId="home-kpi-active"
           extra={<ChangePill value={activeDelta} suffix="" label={copy.vs30d} />} />
         <Kpi tint="brand" art="plate" href={ADMIN_ROUTES.report} label={copy.receivedMonth} value={compactMoney(business.revenueToDateCents)} testId="home-kpi-revenue"
           extra={<ChangePill value={revenueChange} label={copy.vsPrevMonth} />} />

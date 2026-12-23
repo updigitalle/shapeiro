@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { PERMISSIONS, ageOnDate } from '@shapeiro/contracts';
+import { PERMISSIONS, ageOnDate, isSubscriptionInForce } from '@shapeiro/contracts';
 import type { BusinessRuleValues, FollowUpCode, MemberDetail } from '@shapeiro/contracts';
 import {
   Button, ChevronLeftIcon, ClipboardIcon, ConfirmDialog, Drawer, FocusCard, Input, LockIcon, PencilIcon, PlusIcon, Select,
@@ -89,8 +89,7 @@ export function MemberDetailView({ memberId }: { memberId: string }) {
   const tzOf = (unitId: string) => user?.accessibleUnits.find((u) => u.id === unitId)?.timezone ?? tz;
   const current = subscriptions.find((s) => s.id === access.subscriptionId) ?? null;
   const blocked = member.status === 'BLOCKED';
-  const hasLiveSub = subscriptions.some((s) => ['PENDING', 'ACTIVE', 'PAST_DUE', 'FROZEN'].includes(s.status)
-    && (!s.currentPeriodEnd || new Date(s.currentPeriodEnd).getTime() >= Date.now()));
+  const hasLiveSub = subscriptions.some((s) => isSubscriptionInForce(s));
   const lastClosed = subscriptions.find((s) => s.status === 'CANCELED' || s.status === 'EXPIRED');
   const sellHref = `/admin/alunos/${member.id}/plano${lastClosed && !hasLiveSub ? `?anterior=${lastClosed.id}` : ''}`;
   const showSell = canSell && !hasLiveSub && !blocked;

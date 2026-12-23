@@ -71,7 +71,7 @@ export function FunnelView() {
       {board.error && !board.data && <AdminErrorState error={board.error} onRetry={() => void board.reload()} />}
       {month && (
         <p className="text-[15px] text-[var(--shapeiro-ink-soft)]" data-testid="funnel-month">
-          {copy.month}: <b className="tabular-nums text-[var(--shapeiro-ink)]">{month.arrived}</b> {copy.arrived}, <b className="tabular-nums text-[var(--shapeiro-positive)]">{month.won}</b> {copy.won}, <b className="tabular-nums text-[var(--shapeiro-ink)]">{month.lost}</b> {copy.lost}
+          {copy.month}: <b className="tabular-nums text-[var(--shapeiro-ink)]">{month.arrived}</b> {fillTemplate(copy.arrived, { count: month.arrived })}, <b className="tabular-nums text-[var(--shapeiro-positive)]">{month.won}</b> {fillTemplate(copy.won, { count: month.won })}, <b className="tabular-nums text-[var(--shapeiro-ink)]">{month.lost}</b> {fillTemplate(copy.lost, { count: month.lost })}
           {closed > 0 && <> · <b className="tabular-nums text-[var(--shapeiro-ink)]">{Math.round((month.won / closed) * 100)}%</b> {copy.rate}</>}
         </p>
       )}

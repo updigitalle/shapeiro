@@ -107,6 +107,21 @@ export const SubscriptionSchema = z.object({
   updatedAt: IsoDateTimeSchema,
 });
 export type Subscription = z.infer<typeof SubscriptionSchema>;
+
+const IN_FORCE_STATUSES: readonly string[] = ['PENDING', 'ACTIVE', 'PAST_DUE', 'FROZEN'];
+/**
+ * O aluno ainda tem este plano? Plano que renova sozinho e está com a mensalidade atrasada continua sendo dele:
+ * só deixa de valer quando é cancelado. Plano com data para acabar vale até o fim do período.
+ */
+export function isSubscriptionInForce(
+  sub: { status: string; autoRenew: boolean; currentPeriodEnd: Date | string | null; endsAt: Date | string | null },
+  at: Date = new Date(),
+): boolean {
+  if (!IN_FORCE_STATUSES.includes(sub.status)) return false;
+  if (sub.autoRenew && !sub.endsAt) return true;
+  const end = sub.currentPeriodEnd ?? sub.endsAt;
+  return !end || new Date(end).getTime() >= at.getTime();
+}
 /** Preço final é calculado e congelado pelo servidor no momento da assinatura. */
 export const CreateSubscriptionSchema = SubscriptionSchema.pick({ unitId: true, memberId: true, planId: true, startsAt: true, endsAt: true, billingDay: true, autoRenew: true, notes: true }).partial({ endsAt: true, billingDay: true, autoRenew: true, notes: true });
 export type CreateSubscriptionInput = z.infer<typeof CreateSubscriptionSchema>;

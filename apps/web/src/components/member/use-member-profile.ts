@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
-import { DEFAULT_BUSINESS_RULES, PERMISSIONS, alertsForModules, memberFollowUpAlerts, usesWorkoutSheet } from '@shapeiro/contracts';
+import { DEFAULT_BUSINESS_RULES, PERMISSIONS, alertsForModules, isSubscriptionInForce, memberFollowUpAlerts, usesWorkoutSheet } from '@shapeiro/contracts';
 import type { Assessment, FollowUpAlert, FollowUpCode, MemberDetail } from '@shapeiro/contracts';
 import { assessmentsApi } from '../../lib/api-assessments';
 import { businessRulesApi, financeApi } from '../../lib/api-ops';
@@ -45,8 +45,7 @@ export function useMemberProfile(memberId: string, detail: MemberDetail | null) 
   const ruleValues = rules.data?.values ?? DEFAULT_BUSINESS_RULES;
 
   // Planos em vigor; a ficha só é cobrada se algum deles tem musculação (CrossFit, pilates etc. seguem a aula)
-  const liveSubs = useMemo(() => (detail?.subscriptions ?? []).filter((s) => ['PENDING', 'ACTIVE', 'PAST_DUE', 'FROZEN'].includes(s.status)
-    && (!s.currentPeriodEnd || new Date(s.currentPeriodEnd).getTime() >= Date.now())), [detail]);
+  const liveSubs = useMemo(() => (detail?.subscriptions ?? []).filter((s) => isSubscriptionInForce(s)), [detail]);
   const needsWorkout = workoutsOn && (liveSubs.length === 0 || liveSubs.some((s) => usesWorkoutSheet(s.modalityCategories)));
 
   const alerts: FollowUpAlert[] | null = useMemo(() => {

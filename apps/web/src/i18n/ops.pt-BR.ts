@@ -555,7 +555,7 @@ export const opsPtBR = {
     reassessSoonEmpty: 'Nenhuma nesta semana.',
     dueOn: 'vence {date}',
     // Dono e gestor
-    activeMembers: 'Alunos ativos',
+    activeMembers: 'Alunos com plano',
     receivedMonth: 'Recebido no mês',
     overdueTotal: 'Em atraso',
     overdueMembers: '{count} {count|aluno|alunos}',

@@ -72,7 +72,7 @@ export const crmPtBR = {
     assigned: 'Quem cuida', nobody: 'Ninguém', optedOut: 'Pediu para não receber avisos', optIn: 'Voltar a enviar avisos', lead: 'Interessado', enroll: 'Matricular', openLead: 'Abrir no funil', stranger: 'Este número não é de nenhum aluno.', addLead: 'Colocar no funil',
   },
   funnel: {
-    add: 'Novo interessado', month: 'Neste mês', arrived: 'chegaram', won: 'matricularam', lost: 'não fecharam', rate: 'de conversão', empty: 'Ninguém aqui', stale: 'parado há {count} {count|dia|dias}', trialAt: 'Aula {when}', chat: 'Conversar', enroll: 'Matricular', details: 'Abrir', next: 'Mover para {stage}',
+    add: 'Novo interessado', month: 'Neste mês', arrived: '{count|chegou|chegaram}', won: '{count|matriculou|matricularam}', lost: '{count|não fechou|não fecharam}', rate: 'de conversão', empty: 'Ninguém aqui', stale: 'parado há {count} {count|dia|dias}', trialAt: 'Aula {when}', chat: 'Conversar', enroll: 'Matricular', details: 'Abrir', next: 'Mover para {stage}',
     form: { createTitle: 'Novo interessado', name: 'Nome', phone: 'WhatsApp', source: 'De onde veio', interest: 'O que procura', interestPlaceholder: 'Musculação à noite', notes: 'Anotações', trialAt: 'Aula experimental', assigned: 'Quem cuida', stage: 'Etapa', lostReason: 'Por que não fechou', save: 'Salvar', create: 'Adicionar', remove: 'Apagar', removeTitle: 'Apagar {name} do funil?', removeText: 'A conversa no WhatsApp continua.', wonHint: 'Vira "Matriculou" sozinho quando o plano é vendido.' },
     saved: 'Interessado salvo.', removed: 'Interessado apagado.',
   },

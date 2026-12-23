@@ -39,7 +39,8 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?defina JWT_ACCESS_SECRET no deploy/.env}
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_TTL_DAYS: 30
-      CORS_ORIGINS: ${SHAPEIRO_URL:?defina SHAPEIRO_URL no deploy/.env}
+      # SHAPEIRO_URL_EXTRA (opcional): outro endereço da tela, ex.: a hospedada na Vercel
+      CORS_ORIGINS: ${SHAPEIRO_URL:?defina SHAPEIRO_URL no deploy/.env}${SHAPEIRO_URL_EXTRA:+,${SHAPEIRO_URL_EXTRA}}
       API_HOST: 0.0.0.0
       API_PORT: 3001
       API_PREFIX: api/v1

@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }];
   },
+  /**
+   * Tela hospedada longe da API (ex.: Vercel com a API numa VPS): com `API_PROXY_TARGET`
+   * (ex.: https://3-23-23-88.sslip.io), `/api/*` é repassado para lá. O navegador vê um site só,
+   * então os cookies de login continuam do próprio site. Use junto com NEXT_PUBLIC_API_URL=/api/v1.
+   */
+  async rewrites() {
+    const target = process.env.API_PROXY_TARGET?.replace(/\/+$/, '');
+    return target ? [{ source: '/api/:path*', destination: `${target}/api/:path*` }] : [];
+  },
 };
 
 export default nextConfig;

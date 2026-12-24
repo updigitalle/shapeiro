@@ -46,7 +46,7 @@ function MonthCalendar({ checkIns, today }: { checkIns: HomeCheckIns; today: str
     <Panel className="lg:col-span-5" testId="home-calendar">
       <PanelHead icon={<CalendarIcon size={16} />} title={copy.calendarTitle} hint={fillTemplate(copy.calendarTotal, { count: total })} action={<SeeAll href={ADMIN_ROUTES.checkin} />} />
       <div className="grid grid-cols-7 gap-1.5 text-center">
-        {['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((d) => <span key={d} className="pb-1 text-[11px] text-[var(--shapeiro-ink-muted)]">{d}</span>)}
+        {['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((d) => <span key={d} className="pb-1 text-[12px] text-[var(--shapeiro-ink-muted)]">{d}</span>)}
         {cells.map((date, i) => {
           if (!date) return <span key={`x${i}`} />;
           const n = counts.get(date);
@@ -60,7 +60,7 @@ function MonthCalendar({ checkIns, today }: { checkIns: HomeCheckIns; today: str
                 : future ? 'text-[var(--shapeiro-ink-muted)] opacity-50' : 'text-[var(--shapeiro-ink)]'}`}
               style={!future && date !== today && level > 0 ? { background: `color-mix(in srgb, var(--shapeiro-series-1) ${6 + level * 11}%, transparent)` } : undefined}>
               {Number(date.slice(8))}
-              {!future && n !== undefined && n > 0 && <span className="text-[9px] leading-none text-[var(--shapeiro-ink-muted)]">{n}</span>}
+              {!future && n !== undefined && n > 0 && <span className="text-[11px] leading-none text-[var(--shapeiro-ink-muted)]">{n}</span>}
             </span>
           );
         })}

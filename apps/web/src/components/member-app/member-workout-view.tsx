@@ -3,16 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Exercise, WorkoutItem, WorkoutPlan } from '@shapeiro/contracts';
-import { Button, CheckIcon, InnerCard, Input, Select } from '@shapeiro/ui';
+import { Button, CheckIcon, ConfirmDialog, InnerCard, Input, Select } from '@shapeiro/ui';
 import { ptBR } from '../../i18n';
 import { plural } from '../../i18n/member-app.pt-BR';
 import { apiErrorFeedback } from '../../lib/form-errors';
 import { fillTemplate } from '../../lib/i18n-format';
 import { memberApi } from '../../lib/member-api';
-import { useApiResource } from '../../lib/use-api-resource';
 import { FormAlert } from '../admin/form-alert';
 import { ExerciseAnimation } from '../training/exercise-media';
 import { dayTitle, MemberError, MemberLoading } from './member-today-view';
+import { useMemberToday } from './use-member-today';
 
 const copy = ptBR.memberApp.workout;
 
@@ -103,8 +103,8 @@ function RestTimer({ endsAt, total, nextName, onAdd, onClose }: {
             )}
             {nextName && !over && <p className="mt-1 truncate text-[12px] text-[var(--shapeiro-focus-muted)]">{fillTemplate(copy.timer.next, { name: nextName })}</p>}
           </div>
-          {!over && <Button variant="focus-ghost" size="sm" onClick={onAdd} data-testid="rest-plus">{copy.timer.plus}</Button>}
-          <Button variant="focus-light" size="sm" onClick={onClose} data-testid="rest-skip">{copy.timer.skip}</Button>
+          {!over && <Button variant="focus-ghost" className="min-h-[44px]" onClick={onAdd} data-testid="rest-plus">{copy.timer.plus}</Button>}
+          <Button variant="focus-light" className="min-h-[44px]" onClick={onClose} data-testid="rest-skip">{copy.timer.skip}</Button>
         </div>
       </div>
     </div>
@@ -120,7 +120,7 @@ function ItemCard({ item, exercise, progress, onChange, onToggle }: {
   const meta = [fillTemplate(copy.target, { sets: item.sets, reps: item.reps }),
     item.restSeconds ? fillTemplate(copy.rest, { time: restClock(item.restSeconds) }) : null,
     item.method !== 'NORMAL' ? ptBR.ops.workouts.method[item.method] : null, item.tempo].filter(Boolean).join(' · ');
-  const field = 'h-11 w-full rounded-[10px] border border-[var(--shapeiro-border)] bg-[var(--shapeiro-field)] px-2 text-center text-[16px] tabular-nums text-[var(--shapeiro-ink)] outline-none focus:border-[var(--shapeiro-border-strong)] disabled:opacity-60';
+  const field = 'h-[44px] w-full rounded-[10px] border border-[var(--shapeiro-border)] bg-[var(--shapeiro-field)] px-2 text-center text-[16px] tabular-nums text-[var(--shapeiro-ink)] outline-none focus:border-[var(--shapeiro-border-strong)] disabled:opacity-60';
 
   return (
     <InnerCard className="flex flex-col gap-3" data-testid="workout-item">
@@ -137,12 +137,12 @@ function ItemCard({ item, exercise, progress, onChange, onToggle }: {
         <span className="shrink-0 text-[12px] font-medium tabular-nums text-[var(--shapeiro-ink-muted)]">{doneCount}/{item.sets}</span>
       </div>
       {exercise && exercise.media.length > 0 && (
-        <button type="button" onClick={() => setMotion((v) => !v)} className="self-start text-[13px] font-medium text-[var(--shapeiro-ink)] underline underline-offset-4">
+        <button type="button" onClick={() => setMotion((v) => !v)} aria-expanded={motion} className="-my-2 flex h-[44px] items-center self-start text-[14px] font-medium text-[var(--shapeiro-ink)] underline underline-offset-4">
           {motion ? copy.hideMotion : copy.showMotion}
         </button>
       )}
       {motion && exercise && <ExerciseAnimation exercise={exercise} variant="card" />}
-      <div className="grid grid-cols-[56px_1fr_1fr_48px] items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--shapeiro-ink-muted)]">
+      <div className="grid grid-cols-[56px_1fr_1fr_48px] items-center gap-2 text-[12px] font-medium uppercase tracking-[0.06em] text-[var(--shapeiro-ink-muted)]">
         <span />
         <span className="text-center">{copy.reps}</span>
         <span className="text-center">{copy.load}</span>
@@ -159,7 +159,7 @@ function ItemCard({ item, exercise, progress, onChange, onToggle }: {
                 onChange={(e) => onChange(n, { load: e.target.value.replace(/[^\d.,]/g, '').slice(0, 7) })} />
               <button type="button" onClick={() => onToggle(n)} aria-pressed={s.done} data-testid="workout-set-done"
                 aria-label={s.done ? fillTemplate(copy.undo, { n }) : fillTemplate(copy.markDone, { n })}
-                className={`flex h-11 w-11 items-center justify-center justify-self-end rounded-full border transition-colors active:scale-95 ${s.done ? 'border-transparent bg-[var(--shapeiro-positive)] text-white' : 'border-[var(--shapeiro-border-strong)] text-[var(--shapeiro-ink-muted)]'}`}>
+                className={`flex h-[44px] w-[44px] items-center justify-center justify-self-end rounded-full border transition-colors active:scale-95 ${s.done ? 'border-transparent bg-[var(--shapeiro-positive)] text-white' : 'border-[var(--shapeiro-border-strong)] text-[var(--shapeiro-ink-muted)]'}`}>
                 <CheckIcon size={18} />
               </button>
             </div>
@@ -180,8 +180,7 @@ function freshProgress(plan: WorkoutPlan, dayId: string): Progress {
 }
 
 export function MemberWorkoutView({ initialDayId }: { initialDayId: string | null }) {
-  const loader = useCallback((signal?: AbortSignal) => memberApi.today(signal), []);
-  const today = useApiResource(loader, [], true);
+  const today = useMemberToday();
   const [dayId, setDayId] = useState<string | null>(initialDayId);
   const [progress, setProgress] = useState<Progress>({});
   const [timer, setTimer] = useState<{ endsAt: number; total: number; nextName: string | null } | null>(null);
@@ -189,6 +188,7 @@ export function MemberWorkoutView({ initialDayId }: { initialDayId: string | nul
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [saved, setSaved] = useState<{ sets: number; day: string } | null>(null);
 
   const plan = today.data?.plan ?? null;
@@ -229,12 +229,13 @@ export function MemberWorkoutView({ initialDayId }: { initialDayId: string | nul
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--shapeiro-positive)] text-white"><CheckIcon size={26} /></span>
         <p className="font-display text-[22px] font-semibold tracking-[-0.01em] text-[var(--shapeiro-ink)]">{copy.savedTitle}</p>
         <p className="text-[14px] text-[var(--shapeiro-ink-muted)]">{fillTemplate(copy.savedText, { sets: saved.sets, day: saved.day, noun: plural(saved.sets, 'série', 'séries') })}</p>
-        <Link href="/app" className="mt-2 text-[14px] font-medium text-[var(--shapeiro-ink)] underline underline-offset-4">{copy.backHome}</Link>
+        <Link href="/app" className="mt-2 inline-flex h-12 items-center rounded-full bg-[var(--shapeiro-ink)] px-6 text-[15px] font-semibold text-[var(--shapeiro-paper)] transition-transform active:scale-[0.98]">{copy.backHome}</Link>
       </InnerCard>
     );
   }
 
   const doneSets = Object.entries(progress).filter(([, s]) => s.done);
+  const missing = day.items.reduce((sum, item) => sum + item.sets, 0) - doneSets.length;
   const update = (item: WorkoutItem, n: number, patch: Partial<SetState>) =>
     setProgress((p) => ({ ...p, [keyOf(item.id, n)]: { ...(p[keyOf(item.id, n)] ?? initialSet(item)), ...patch } }));
 
@@ -248,9 +249,11 @@ export function MemberWorkoutView({ initialDayId }: { initialDayId: string | nul
     }
   };
 
-  const finish = async () => {
+  const finish = async (confirmed = false) => {
     setError(null);
     if (!doneSets.length) { setError(copy.noSets); return; }
+    if (missing > 0 && !confirmed) { setConfirming(true); return; }
+    setConfirming(false);
     const sets = [];
     for (const [key, s] of doneSets) {
       const [itemId, n] = key.split('#') as [string, string];
@@ -282,7 +285,7 @@ export function MemberWorkoutView({ initialDayId }: { initialDayId: string | nul
           <div role="tablist" className="flex gap-1.5 overflow-x-auto">
             {plan.days.map((d) => (
               <button key={d.id} type="button" role="tab" aria-selected={d.id === day.id} onClick={() => { setDayId(d.id); setTimer(null); }}
-                className={`h-9 min-w-11 shrink-0 rounded-full px-4 text-[14px] font-semibold transition-colors ${d.id === day.id ? 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-paper)]' : 'bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink-muted)] border border-[var(--shapeiro-border)]'}`}>
+                className={`h-[44px] min-w-[48px] shrink-0 rounded-full px-4 text-[14px] font-semibold transition-colors ${d.id === day.id ? 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-paper)]' : 'bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink-muted)] border border-[var(--shapeiro-border)]'}`}>
                 {d.label}
               </button>
             ))}
@@ -306,6 +309,10 @@ export function MemberWorkoutView({ initialDayId }: { initialDayId: string | nul
           {doneSets.length ? fillTemplate(copy.finishCount, { count: doneSets.length, noun: plural(doneSets.length, 'série', 'séries') }) : copy.finish}
         </Button>
       </InnerCard>
+
+      <ConfirmDialog open={confirming} title={copy.incompleteTitle} confirmLabel={copy.finish} cancelLabel={copy.keepTraining}
+        description={fillTemplate(missing === 1 ? copy.incompleteOne : copy.incompleteText, { missing })}
+        onConfirm={() => void finish(true)} onCancel={() => setConfirming(false)} />
 
       {timer && <div aria-hidden="true" className="h-24" />}
       {timer && (

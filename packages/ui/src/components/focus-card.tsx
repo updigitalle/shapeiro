@@ -10,6 +10,8 @@ export interface FocusCardProps extends HTMLAttributes<HTMLDivElement> {
   action?: ReactNode;
   /** Objeto de academia desenhado no canto; sem escolher, sai um pelo título. `false` tira. */
   art?: MachineName | false;
+  /** Troca o canto do desenho (padrão: embaixo à direita, menor no celular para não passar por cima do texto). */
+  artClassName?: string;
   children?: ReactNode;
 }
 
@@ -23,6 +25,7 @@ export function FocusCard({
   icon,
   action,
   art,
+  artClassName,
   className,
   children,
   ...props
@@ -38,7 +41,7 @@ export function FocusCard({
       )}
       {...props}
     >
-      {drawing && <CardArt name={drawing} width={190} lineOpacity={0.3} />}
+      {drawing && <CardArt name={drawing} width={190} lineOpacity={0.3} className={artClassName ?? '-bottom-3 -right-3 origin-bottom-right max-sm:scale-[0.62]'} />}
       {hasHeader && (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">

@@ -81,7 +81,7 @@ export function MemberActivateView({ token }: { token: string }) {
   if (token.length < 32 || info.error) {
     return (
       <AuthCard title={copy.activate.invalidTitle} subtitle={copy.activate.invalidText}>
-        <Link href="/app/entrar" className="text-[14px] font-medium text-[var(--shapeiro-ink)] underline underline-offset-4">{copy.activate.goLogin}</Link>
+        <Link href="/app/entrar" className="inline-flex h-[44px] items-center text-[14px] font-medium text-[var(--shapeiro-ink)] underline underline-offset-4">{copy.activate.goLogin}</Link>
       </AuthCard>
     );
   }

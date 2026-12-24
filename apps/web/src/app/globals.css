@@ -106,6 +106,13 @@
 ::selection { background: var(--shapeiro-brand); color: var(--shapeiro-brand-on); }
 input, textarea { caret-color: var(--shapeiro-brand-ink); }
 
+/* Tela de toque: o iPhone dá zoom sozinho em campo com letra menor que 16px, e 44px é o alvo mínimo do dedo. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  select,
+  textarea { font-size: 16px !important; min-height: 44px; }
+}
+
 /* Impressão das fichas (treino e avaliação): só o papel, sempre claro. */
 @media print {
   @page { size: A4; margin: 12mm; }

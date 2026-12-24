@@ -34,7 +34,7 @@ function Segmented<T extends string>({ label, kind, options, value, onChange, na
     <div role="group" aria-label={label} className="flex rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)]/90 p-1 backdrop-blur">
       {options.map((o) => (
         <button key={o} type="button" aria-pressed={value === o} onClick={() => onChange(o)} data-testid={`mannequin-${kind}-${o}`}
-          className={`h-8 rounded-full px-3 text-[12px] font-medium transition-colors ${value === o ? 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]' : 'text-[var(--shapeiro-ink-soft)] hover:bg-[var(--shapeiro-hover)]'}`}>
+          className={`h-8 [@media(pointer:coarse)]:h-[44px] rounded-full px-3 text-[12px] font-medium transition-colors ${value === o ? 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]' : 'text-[var(--shapeiro-ink-soft)] hover:bg-[var(--shapeiro-hover)]'}`}>
           {names[o]}
         </button>
       ))}
@@ -101,6 +101,9 @@ export function MannequinStudio({ entries, look, beforeIndex = 0, selected = nul
     return errs.length ? Math.max(...errs) : null;
   }, [fit, nearest]);
 
+  // No toque a barra do tempo é mais alta: o corpo sobe para os pés não ficarem atrás dela.
+  const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
   const play = () => {
     if (playing || !canCompare) return;
     setPlaying(true);
@@ -130,7 +133,7 @@ export function MannequinStudio({ entries, look, beforeIndex = 0, selected = nul
           <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-[var(--shapeiro-ink-muted)]">{body === false ? copy.failed : copy.noWebgl}</p>
         ) : body && afterShape ? (
           <BodyModel body={body} after={afterShape} before={beforeShape} mode={effectiveMode} view={view} look={look} selected={selected}
-            showTape={!playing} tapeLabel={tapeLabel} tags={tags} label={copy.label} topInset={controlsH + 12 + 52} bottomInset={canCompare ? 64 : 0}
+            showTape={!playing} tapeLabel={tapeLabel} tags={tags} label={copy.label} topInset={controlsH + 12 + 52} bottomInset={canCompare ? (coarse ? 92 : 64) : 0}
             onSelect={onSelect} onUnavailable={onUnavailable} />
         ) : (
           <div className="absolute inset-0 flex animate-pulse items-center justify-center text-[13px] text-[var(--shapeiro-ink-muted)]">{copy.loading}</div>
@@ -152,16 +155,16 @@ export function MannequinStudio({ entries, look, beforeIndex = 0, selected = nul
         {canCompare && (
           <div className="absolute inset-x-3 bottom-3 grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-[16px] border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)]/90 px-3 py-2 backdrop-blur">
             <button type="button" onClick={play} aria-label={copy.play} disabled={playing} data-testid="mannequin-play"
-              className="row-span-2 grid size-9 place-items-center rounded-full bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)] disabled:opacity-60">
+              className="row-span-2 grid size-9 [@media(pointer:coarse)]:size-[44px] place-items-center rounded-full bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)] disabled:opacity-60">
               <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg>
             </button>
             <input type="range" min={0} max={last * TIMELINE} step={1} value={Math.round(time * TIMELINE)} aria-label={copy.timeline}
-              onChange={(e) => setTime(Number(e.target.value) / TIMELINE)} className="w-full accent-[var(--shapeiro-brand-ink)]" data-testid="mannequin-timeline" />
-            <div className="flex justify-between text-[11.5px] tabular-nums text-[var(--shapeiro-ink-muted)]">
+              onChange={(e) => setTime(Number(e.target.value) / TIMELINE)} className="[@media(pointer:coarse)]:h-7 w-full accent-[var(--shapeiro-brand-ink)]" data-testid="mannequin-timeline" />
+            <div className="flex justify-between text-[12px] tabular-nums text-[var(--shapeiro-ink-muted)]">
               {entries.map((e, i) => {
                 return (
                   <button key={e.assessedOn + i} type="button" onClick={() => setTime(i)}
-                    className={i === nearest && !between ? 'font-semibold text-[var(--shapeiro-ink)]' : 'hover:text-[var(--shapeiro-ink)]'}>
+                    className={`[@media(pointer:coarse)]:min-h-[36px] ${i === nearest && !between ? 'font-semibold text-[var(--shapeiro-ink)]' : 'hover:text-[var(--shapeiro-ink)]'}`}>
                     {shortDate(e.assessedOn)}
                   </button>
                 );
@@ -171,7 +174,7 @@ export function MannequinStudio({ entries, look, beforeIndex = 0, selected = nul
         )}
       </div>
       {precision !== null && (
-        <p className="text-[11.5px] text-[var(--shapeiro-ink-muted)]" data-testid="mannequin-precision">
+        <p className="text-[12px] text-[var(--shapeiro-ink-muted)]" data-testid="mannequin-precision">
           {fillTemplate(copy.precision, { value: num(precision) })}
         </p>
       )}

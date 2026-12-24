@@ -15,7 +15,7 @@ function Swatches<K extends string>({ label, keys, hex, names, value, onChange, 
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2" data-testid={testId}>
         {keys.map((k) => (
           <button key={k} type="button" role="radio" aria-checked={value === k} aria-label={names[k]} title={names[k]} onClick={() => onChange(k)}
-            className={`size-8 rounded-full border-2 border-[var(--shapeiro-card)] transition-shadow ${value === k ? 'shadow-[0_0_0_2px_var(--shapeiro-ink)]' : 'shadow-[0_0_0_1px_var(--shapeiro-border)]'}`}
+            className={`relative size-8 after:absolute after:-inset-1 after:content-[''] [@media(pointer:coarse)]:size-[36px] rounded-full border-2 border-[var(--shapeiro-card)] transition-shadow ${value === k ? 'shadow-[0_0_0_2px_var(--shapeiro-ink)]' : 'shadow-[0_0_0_1px_var(--shapeiro-border)]'}`}
             style={{ background: hex[k] }} data-value={k} />
         ))}
       </div>
@@ -33,7 +33,7 @@ export function LookPicker({ look, onChange }: { look: MannequinLook; onChange: 
         <div role="radiogroup" aria-label={copy.outfit} className="flex flex-wrap gap-1.5" data-testid="look-outfit">
           {MANNEQUIN_OUTFITS.map((k) => (
             <button key={k} type="button" role="radio" aria-checked={look.outfit === k} onClick={() => onChange({ ...look, outfit: k })} data-value={k}
-              className={`h-8 rounded-full border px-3 text-[13px] transition-colors ${look.outfit === k ? 'border-[var(--shapeiro-ink)] bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]' : 'border-[var(--shapeiro-border)] text-[var(--shapeiro-ink-soft)] hover:bg-[var(--shapeiro-hover)]'}`}>
+              className={`h-8 [@media(pointer:coarse)]:h-[44px] rounded-full border px-3 text-[13px] transition-colors ${look.outfit === k ? 'border-[var(--shapeiro-ink)] bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]' : 'border-[var(--shapeiro-border)] text-[var(--shapeiro-ink-soft)] hover:bg-[var(--shapeiro-hover)]'}`}>
               {copy.outfits[k]}
             </button>
           ))}

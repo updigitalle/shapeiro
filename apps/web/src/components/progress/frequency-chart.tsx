@@ -73,7 +73,7 @@ export function FrequencyChart({ weeks, target }: { weeks: Week[]; target: numbe
           {ticks.map((t) => (
             <g key={t}>
               <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--shapeiro-border)" strokeWidth={1} />
-              <text x={PAD.left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-[var(--shapeiro-ink-muted)] text-[10px] tabular-nums">{t}</text>
+              <text x={PAD.left - 6} y={y(t) + 3.5} textAnchor="end" className="fill-[var(--shapeiro-ink-muted)] text-[12px] tabular-nums">{t}</text>
             </g>
           ))}
           {hover !== null && (
@@ -90,7 +90,7 @@ export function FrequencyChart({ weeks, target }: { weeks: Week[]; target: numbe
                   return <path key={s.key} d={barPath(x, y(v), barW, y(0) - y(v))} fill={s.color} />;
                 })}
                 {i % labelEvery === (weeks.length - 1) % labelEvery && (
-                  <text x={cx} y={H - 8} textAnchor="middle" className="fill-[var(--shapeiro-ink-muted)] text-[10px] tabular-nums">{shortDate(w.weekStart)}</text>
+                  <text x={cx} y={H - 8} textAnchor="middle" className="fill-[var(--shapeiro-ink-muted)] text-[12px] tabular-nums">{shortDate(w.weekStart)}</text>
                 )}
               </g>
             );
@@ -118,7 +118,7 @@ export function FrequencyChart({ weeks, target }: { weeks: Week[]; target: numbe
         )}
       </div>
       <details className="text-[12px] text-[var(--shapeiro-ink-muted)]">
-        <summary className="cursor-pointer select-none">{copy.tableShow}</summary>
+        <summary className="cursor-pointer select-none py-3 text-[13px]">{copy.tableShow}</summary>
         <table className="mt-2 w-full tabular-nums">
           <thead><tr className="text-left"><th className="py-1 font-medium">{copy.weekOf.replace(' {date}', '')}</th><th className="font-medium">{copy.sessions}</th><th className="font-medium">{copy.checkIns}</th></tr></thead>
           <tbody>

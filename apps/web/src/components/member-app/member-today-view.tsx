@@ -1,18 +1,16 @@
 'use client';
 
-import { useCallback } from 'react';
 import Link from 'next/link';
 import type { WorkoutDay } from '@shapeiro/contracts';
 import { ArrowRightIcon, ErrorState, FocusCard, InnerCard, SkeletonBlock, TrophyIcon } from '@shapeiro/ui';
 import { ptBR } from '../../i18n';
 import { plural } from '../../i18n/member-app.pt-BR';
-import { memberApi } from '../../lib/member-api';
 import { fillTemplate } from '../../lib/i18n-format';
 import { isoToBrDate } from '../../lib/ops-format';
-import { useApiResource } from '../../lib/use-api-resource';
 import { wodSummary } from '../crossfit/wod-format';
 import { MemberHeading } from './member-shell';
 import { useMemberSession } from './member-session';
+import { useMemberToday } from './use-member-today';
 
 const copy = ptBR.memberApp.today;
 
@@ -34,8 +32,7 @@ export function MemberLoading() {
 
 export function MemberTodayView() {
   const { profile } = useMemberSession();
-  const loader = useCallback((signal?: AbortSignal) => memberApi.today(signal), []);
-  const today = useApiResource(loader, [], true);
+  const today = useMemberToday();
 
   if (today.error) return <MemberError message={today.error.message} onRetry={today.reload} />;
   const data = today.data;
@@ -67,7 +64,8 @@ export function MemberTodayView() {
       </section>
 
       {plan && suggested ? (
-        <FocusCard eyebrow={copy.suggested} title={dayTitle(suggested)} subtitle={`${plan.name} · ${fillTemplate(copy.exercises, { count: suggested.items.length, noun: plural(suggested.items.length, 'exercício', 'exercícios') })}`} data-testid="member-today-plan">
+        <FocusCard eyebrow={copy.suggested} title={dayTitle(suggested)} subtitle={`${plan.name} · ${fillTemplate(copy.exercises, { count: suggested.items.length, noun: plural(suggested.items.length, 'exercício', 'exercícios') })}`} data-testid="member-today-plan"
+          className="[&_h2]:pr-20 [&_h2]:text-balance" artClassName="-right-4 -top-4 origin-top-right scale-[0.55]">
           <div className="flex flex-col gap-3 border-t border-[var(--shapeiro-focus-border)] pt-4">
             <ul className="flex flex-col gap-1 text-[13px] text-[var(--shapeiro-focus-muted)]">
               {suggested.items.slice(0, 4).map((item) => (
@@ -94,7 +92,7 @@ export function MemberTodayView() {
           <div className="flex flex-wrap gap-2">
             {others.map((d) => (
               <Link key={d.id} href={`/app/treino?dia=${d.id}`}
-                className="inline-flex h-10 items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] px-4 text-[13px] font-medium text-[var(--shapeiro-ink)]">
+                className="inline-flex h-[44px] items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] px-4 text-[13px] font-medium text-[var(--shapeiro-ink)]">
                 {dayTitle(d)}
               </Link>
             ))}
@@ -142,13 +140,13 @@ export function MemberTodayView() {
           <InnerCard className="flex flex-col gap-1.5 text-[13px] text-[var(--shapeiro-ink-soft)]" data-testid="member-academy-contact">
             {profile.academy.openingHours && <p className="whitespace-pre-line">{profile.academy.openingHours}</p>}
             {profile.academy.address && <p>{profile.academy.address}</p>}
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <div className="-mb-2 flex flex-wrap gap-x-5">
               {profile.academy.phone && (
-                <a className="font-medium text-[var(--shapeiro-ink)] underline underline-offset-2" target="_blank" rel="noreferrer"
+                <a className="inline-flex h-[44px] items-center text-[14px] font-medium text-[var(--shapeiro-ink)] underline underline-offset-4" target="_blank" rel="noreferrer"
                   href={`https://wa.me/55${profile.academy.phone.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')}`}>{copy.whatsapp}</a>
               )}
               {profile.academy.instagram && (
-                <a className="font-medium text-[var(--shapeiro-ink)] underline underline-offset-2" target="_blank" rel="noreferrer"
+                <a className="inline-flex h-[44px] items-center text-[14px] font-medium text-[var(--shapeiro-ink)] underline underline-offset-4" target="_blank" rel="noreferrer"
                   href={`https://instagram.com/${profile.academy.instagram.replace(/^@/, '')}`}>@{profile.academy.instagram.replace(/^@/, '')}</a>
               )}
             </div>

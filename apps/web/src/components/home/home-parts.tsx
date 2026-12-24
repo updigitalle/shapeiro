@@ -56,7 +56,7 @@ export function ChangePill({ value, suffix = '%', goodWhenUp = true, label }: { 
   const tone = good === null ? 'bg-[var(--shapeiro-field)] text-[var(--shapeiro-ink-soft)]'
     : good ? 'bg-[var(--shapeiro-positive-bg)] text-[var(--shapeiro-positive)]' : 'bg-[var(--shapeiro-accent-bg)] text-[var(--shapeiro-accent)]';
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px]">
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px]">
       <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-semibold tabular-nums ${tone}`}>
         {value > 0 ? <ArrowUpIcon size={11} /> : value < 0 ? <ArrowDownIcon size={11} /> : null}
         {value > 0 ? '+' : value < 0 ? '−' : ''}{Math.abs(value).toLocaleString('pt-BR')}{suffix}

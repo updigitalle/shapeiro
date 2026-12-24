@@ -610,7 +610,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label={ptBR.shell.openMenu}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink)] lg:hidden"
+                className="relative after:absolute after:-inset-1 after:content-[''] grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink)] lg:hidden"
               >
                 <MenuIcon size={17} />
               </button>
@@ -626,7 +626,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 onClick={() => setPaletteOpen(true)}
                 aria-label={ptBR.shell.searchButtonLabel}
                 data-testid="command-palette-trigger"
-                className="inline-flex h-9 items-center gap-2 rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] px-3 text-[13px] text-[var(--shapeiro-ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--shapeiro-border-strong)] hover:text-[var(--shapeiro-ink)] sm:w-[220px] sm:justify-between"
+                className="relative after:absolute after:-inset-1 after:content-[''] inline-flex h-9 items-center gap-2 rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] px-3 text-[13px] text-[var(--shapeiro-ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--shapeiro-border-strong)] hover:text-[var(--shapeiro-ink)] sm:w-[220px] sm:justify-between"
               >
                 <span className="flex items-center gap-2">
                   <SearchIcon size={14} />
@@ -639,7 +639,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
               <button type="button" onClick={() => setPasswordOpen(true)} aria-label={ptBR.shell.password.open} title={ptBR.shell.password.open}
                 data-testid="open-password"
-                className="grid h-9 w-9 place-items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--shapeiro-border-strong)] hover:text-[var(--shapeiro-ink)]">
+                className="relative after:absolute after:-inset-1 after:content-[''] grid h-9 w-9 place-items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--shapeiro-border-strong)] hover:text-[var(--shapeiro-ink)]">
                 <LockIcon size={14} />
               </button>
 

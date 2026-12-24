@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { WOD_DIVISIONS, type MemberWod, type WodDivision } from '@shapeiro/contracts';
 import { Button, ChevronLeftIcon, InnerCard, Input, Switch } from '@shapeiro/ui';
 import { ptBR } from '../../i18n';
+import { plural } from '../../i18n/member-app.pt-BR';
 import { apiErrorFeedback, type FieldErrors } from '../../lib/form-errors';
 import { brDate, todayIn } from '../../lib/ops-format';
 import { memberApi } from '../../lib/member-api';
@@ -44,7 +45,7 @@ export function MemberWodListView() {
               {w.date === today ? copy.today : `${weekdayOf(w.date)} · ${brDate(w.date)}`}
             </p>
             <p className="font-display text-[17px] font-semibold text-[var(--shapeiro-ink)]">{w.title}</p>
-            <p className="text-[13px] text-[var(--shapeiro-ink-muted)]">{wodSummary(w)}{w.resultCount ? ` · ${w.resultCount} ${ptBR.ops.crossfit.results.toLowerCase()}` : ''}</p>
+            <p className="text-[13px] text-[var(--shapeiro-ink-muted)]">{wodSummary(w)}{w.resultCount ? ` · ${w.resultCount} ${plural(w.resultCount, 'resultado', 'resultados')}` : ''}</p>
           </InnerCard>
         </Link>
       ))}
@@ -101,7 +102,7 @@ function ResultForm({ wod, onSaved }: { wod: MemberWod; onSaved: (w: MemberWod) 
       <div className="inline-flex w-fit rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-field)] p-1" role="radiogroup" aria-label={copy.division}>
         {WOD_DIVISIONS.map((d) => (
           <button key={d} type="button" role="radio" aria-checked={division === d} onClick={() => setDivision(d)}
-            className={`h-9 rounded-full px-4 text-[13px] font-medium transition-colors ${division === d ? 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]' : 'text-[var(--shapeiro-ink)]'}`}>
+            className={`h-[44px] rounded-full px-5 text-[14px] font-medium transition-colors ${division === d ? 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]' : 'text-[var(--shapeiro-ink)]'}`}>
             {ptBR.ops.crossfit.division[d]}
           </button>
         ))}
@@ -143,7 +144,7 @@ export function MemberWodDetailView({ wodId }: { wodId: string }) {
 
   return (
     <>
-      <Link href="/app/wod" className="inline-flex w-fit items-center gap-1 px-1 text-[13px] text-[var(--shapeiro-ink-muted)]"><ChevronLeftIcon size={15} />{copy.back}</Link>
+      <Link href="/app/wod" className="-my-2 inline-flex h-[44px] w-fit items-center gap-1 px-1 text-[14px] text-[var(--shapeiro-ink-muted)]"><ChevronLeftIcon size={15} />{copy.back}</Link>
       <section className="flex flex-col gap-1 px-1">
         <p className="text-[12px] font-medium uppercase tracking-[0.06em] text-[var(--shapeiro-ink-muted)]">
           {wod.date === today ? copy.today : `${weekdayOf(wod.date)} · ${brDate(wod.date)}`}{wod.benchmarkName ? ` · ${copy.benchmark}` : ''}

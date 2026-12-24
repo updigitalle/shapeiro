@@ -3,8 +3,13 @@
  *
  *   Docker: docker compose exec api /app/node_modules/.bin/tsx apps/api/prisma/demo.ts <slug-da-academia>
  *
- * Recusa academia que já tenha aluno ou plano. Com --melhorar, completa uma academia de demonstração já criada
- * por este script (contato, matrículas do mês e feriados), uma única vez. Telefones (22) 90000-00xx e e-mails .example não pertencem a ninguém.
+ * Recusa academia que já tenha aluno ou plano. Telefones (22) 90000-00xx e e-mails .example não pertencem a ninguém.
+ *
+ *   --atualizar  traz a demonstração até hoje (entradas, pagamentos, aulas e treinos dos dias que passaram). Só acrescenta
+ *                e recebe, não apaga nada; rode de novo antes de cada apresentação.
+ *   --melhorar   completa uma academia já criada por este script (contato, matrículas do mês e feriados), uma única vez.
+ *
+ * DEMO_AGORA (data ISO) simula outro dia nos testes.
  */
 import { randomUUID } from 'node:crypto';
 import { PrismaClient, type ExerciseCategory, type ModalityCategory, type PaymentMethod, type Prisma } from '@prisma/client';
@@ -15,7 +20,7 @@ import {
 import { periodEndDate } from '../src/modules/subscriptions/subscription-rules';
 
 const TZ = 'America/Sao_Paulo';
-const now = new Date();
+const now = process.env.DEMO_AGORA ? new Date(process.env.DEMO_AGORA) : new Date();
 const today = businessDateOf(now, TZ);
 let seed = 20261223;
 const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -348,6 +353,127 @@ async function improve(tx: Prisma.TransactionClient, org: { id: string }): Promi
   return { matriculas_do_mes: NEWCOMERS.length, entradas_novas: entries, aulas_canceladas_feriado: holidays };
 }
 
+/** Traz a demonstração até hoje: o que aconteceria nos dias desde a última entrada registrada. Só acrescenta e recebe; não apaga. */
+async function advance(tx: Prisma.TransactionClient, org: { id: string }): Promise<Record<string, number>> {
+  const organizationId = org.id;
+  const base = { organizationId };
+  const last = (await tx.auditLog.findFirst({ where: { organizationId, action: 'access.check_in' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }))?.createdAt;
+  if (!last || last >= now) return { dias: 0 };
+  const from = businessDateOf(last, TZ);
+  const dates: string[] = [];
+  for (let date = from; date <= today; date = addDays(date, 1)) dates.push(date);
+  seed = Number(today.replaceAll('-', ''));
+  const unit = await tx.unit.findFirstOrThrow({ where: { organizationId, isDefault: true } });
+  const desk = (await tx.user.findFirstOrThrow({ where: { organizationId, role: { code: 'RECEPTIONIST' } } })).id;
+  const closed = (date: string) => Boolean(HOLIDAYS[date.slice(5)]);
+
+  // Mensalidades seguintes dos planos recorrentes, como a API faz ao abrir a lista (índice único: não repete)
+  const renewing = await tx.subscription.findMany({ where: { organizationId, status: { in: ['ACTIVE', 'PAST_DUE'] }, autoRenew: true, endsAt: null },
+    include: { plan: true, charges: { where: { kind: 'MEMBERSHIP' }, orderBy: { periodStart: 'desc' }, take: 1 } } });
+  const next: Prisma.ChargeCreateManyInput[] = [];
+  for (const s of renewing) {
+    const end = s.charges[0]?.periodEnd;
+    for (let start = end ? end.toISOString().slice(0, 10) : '9999-12-31'; start <= today;) {
+      const stop = periodEndDate(s.plan, start, s.billingDay ?? Number(start.slice(8)), RULES);
+      next.push({ ...base, unitId: s.unitId, memberId: s.memberId, subscriptionId: s.id, kind: 'MEMBERSHIP', description: `Mensalidade ${s.plan.name} (${br(start)} a ${br(stop)})`,
+        amountCents: s.finalPriceCents, dueDate: col(start), periodStart: col(start), periodEnd: col(stop), createdByUserId: desk });
+      start = stop;
+    }
+  }
+  await tx.charge.createMany({ data: next, skipDuplicates: true });
+
+  // Mensalidades que venceram no intervalo: quase todas são pagas; quem devia há mais de 25 dias acerta.
+  const open = await tx.charge.findMany({ where: { organizationId, kind: 'MEMBERSHIP', status: 'OPEN', dueDate: { lte: col(today) } }, orderBy: { dueDate: 'asc' } });
+  let paid = 0;
+  for (const c of open) {
+    const due = c.dueDate.toISOString().slice(0, 10);
+    const old = due < addDays(today, -25);
+    if (!old && (due < from || rnd() < 0.12)) continue;
+    const receivedAt = at(old ? today : due, int(8, 19));
+    if (receivedAt <= last || receivedAt >= now) continue;
+    await tx.payment.create({ data: { ...base, chargeId: c.id, memberId: c.memberId, method: pick<PaymentMethod>(['PIX', 'PIX', 'PIX', 'CARD', 'CARD']), amountCents: c.amountCents, receivedAt, receivedByUserId: desk } });
+    await tx.charge.update({ where: { id: c.id }, data: { status: 'PAID', paidAt: receivedAt } });
+    const older = await tx.charge.count({ where: { organizationId, subscriptionId: c.subscriptionId, kind: 'MEMBERSHIP', status: 'OPEN', dueDate: { lt: c.dueDate } } });
+    if (c.subscriptionId && c.periodStart && c.periodEnd && !older) {
+      await tx.subscription.updateMany({ where: { organizationId, id: c.subscriptionId, status: { in: ['ACTIVE', 'PAST_DUE'] } }, data: { status: 'ACTIVE',
+        currentPeriodStart: startOfBusinessDay(c.periodStart.toISOString().slice(0, 10), TZ), currentPeriodEnd: expiryInstant(c.periodEnd.toISOString().slice(0, 10), TZ, RULES.expirySecondOfDay) } });
+    }
+    paid += 1;
+  }
+
+  // Entradas: quem está em dia e vinha treinando, no mesmo ritmo da montagem
+  const late = new Set((await tx.charge.findMany({ where: { organizationId, status: 'OPEN', dueDate: { lt: col(addDays(today, -3)) } }, select: { memberId: true } })).map((c) => c.memberId));
+  const recent = new Set((await tx.auditLog.findMany({ where: { organizationId, action: 'access.check_in', createdAt: { gte: at(addDays(from, -14), 0, 0) } }, select: { resourceId: true }, distinct: ['resourceId'] })).map((a) => a.resourceId));
+  const active = (await tx.subscription.findMany({ where: { organizationId, status: 'ACTIVE', OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, include: { plan: { include: { planModalities: true } } } })).filter((s) => !late.has(s.memberId));
+  const entries: Prisma.AuditLogCreateManyInput[] = [];
+  for (const date of dates) {
+    const wd = weekday(date);
+    const chance = closed(date) || wd === 0 ? 0 : wd === 6 ? 0.22 : [0, 0.58, 0.52, 0.55, 0.48, 0.42][wd]!;
+    for (const s of active) {
+      const when = at(date, wd === 6 ? int(8, 11) : pick([6, 7, 7, 8, 9, 10, 12, 16, 17, 18, 18, 19, 19, 20]));
+      if (rnd() > chance || !recent.has(s.memberId) || when <= last || when >= now) continue;
+      entries.push({ ...base, unitId: unit.id, actorUserId: desk, action: 'access.check_in', resourceType: 'member', resourceId: s.memberId, createdAt: when, metadata: { status: 'ACTIVE', reasonCode: 'OK' } });
+    }
+  }
+  await tx.auditLog.createMany({ data: entries });
+
+  // Agenda: aulas que já passaram ganham presença; as próximas recebem reservas; feriado fica cancelado
+  const schedules = await tx.classSchedule.findMany({ where: { organizationId, isActive: true } });
+  let attended = 0;
+  let booked = 0;
+  for (const s of schedules) {
+    const start = (date: string) => at(date, Math.floor(s.startMinute / 60), s.startMinute % 60);
+    for (const b of await tx.classBooking.findMany({ where: { organizationId, scheduleId: s.id, status: 'BOOKED', classDate: { lte: col(today) } } })) {
+      if (start(b.classDate.toISOString().slice(0, 10)) >= now) continue;
+      await tx.classBooking.update({ where: { id: b.id }, data: { status: rnd() < 0.88 ? 'ATTENDED' : 'NO_SHOW', attendanceByUserId: s.instructorUserId } });
+      attended += 1;
+    }
+    const able = active.filter((x) => x.plan.planModalities.some((m) => m.modalityId === s.modalityId));
+    for (let date = from; date <= addDays(today, 6); date = addDays(date, 1)) {
+      if (weekday(date) !== s.weekday) continue;
+      if (closed(date)) {
+        const reason = HOLIDAYS[date.slice(5)]!;
+        await tx.classOccurrence.upsert({ where: { organizationId_scheduleId_classDate: { organizationId, scheduleId: s.id, classDate: col(date) } }, update: {}, create: { ...base, scheduleId: s.id, classDate: col(date), canceled: true, reason } });
+        continue;
+      }
+      if (await tx.classBooking.count({ where: { organizationId, scheduleId: s.id, classDate: col(date) } })) continue;
+      const over = start(date) < now;
+      const rows = able.filter(() => rnd() < 0.6).slice(0, s.capacity ?? 20).map((x) => ({ ...base, scheduleId: s.id, memberId: x.memberId, classDate: col(date), createdByUserId: desk,
+        status: over ? (rnd() < 0.88 ? 'ATTENDED' as const : 'NO_SHOW' as const) : 'BOOKED' as const, attendanceByUserId: over ? s.instructorUserId : null }));
+      booked += (await tx.classBooking.createMany({ data: rows, skipDuplicates: true })).count;
+    }
+  }
+
+  // Treinos: quem registrava segue a própria ficha, um dia depois do outro
+  let sessions = 0;
+  for (const s of active) {
+    const previous = await tx.workoutSession.findFirst({ where: { organizationId, memberId: s.memberId }, orderBy: { performedAt: 'desc' } });
+    if (!previous?.planId || !recent.has(s.memberId)) continue;
+    const days = await tx.workoutDay.findMany({ where: { organizationId, planId: previous.planId }, orderBy: { position: 'asc' } });
+    let k = days.findIndex((d) => d.id === previous.dayId);
+    if (k < 0) continue;
+    for (let date = addDays(businessDateOf(previous.performedAt, TZ), int(2, 3)); date <= today; date = addDays(date, int(2, 3))) {
+      const performedAt = at(date, int(7, 19));
+      if (performedAt >= now || weekday(date) === 0 || closed(date)) continue;
+      k = (k + 1) % days.length;
+      const model = await tx.workoutSession.findFirst({ where: { organizationId, memberId: s.memberId, dayId: days[k]!.id }, orderBy: { performedAt: 'desc' }, include: { sets: true } });
+      if (!model) continue;
+      await tx.workoutSession.create({ data: { ...base, memberId: s.memberId, planId: model.planId, dayId: model.dayId, planName: model.planName, dayLabel: model.dayLabel, dayName: model.dayName,
+        performedAt, perceivedEffort: int(6, 9), selfRecorded: true, createdAt: performedAt,
+        sets: { create: model.sets.map((x) => ({ itemId: x.itemId, exerciseId: x.exerciseId, exerciseName: x.exerciseName, setNumber: x.setNumber, reps: x.reps, loadGrams: x.loadGrams })) } } });
+      sessions += 1;
+    }
+  }
+
+  // Aula experimental que já passou vai para a próxima terça
+  let tuesday = addDays(today, 1);
+  while (weekday(tuesday) !== 2) tuesday = addDays(tuesday, 1);
+  for (const lead of await tx.lead.findMany({ where: { organizationId, stage: 'TRIAL', trialAt: { lt: now } } })) {
+    await tx.lead.update({ where: { id: lead.id }, data: { trialAt: at(tuesday, lead.interest === 'Pilates' ? 18 : 19, 0) } });
+  }
+  return { dias: dates.length - 1, pagamentos: paid, entradas: entries.length, presencas: attended, reservas: booked, treinos: sessions };
+}
+
 async function main(): Promise<void> {
   const slug = process.argv[2];
   if (!slug) throw new Error('Uso: tsx prisma/demo.ts <slug-da-academia>');
@@ -356,6 +482,14 @@ async function main(): Promise<void> {
     const org = await prisma.organization.findUnique({ where: { slug } });
     if (!org) throw new Error(`Academia "${slug}" não encontrada.`);
     const where = { organizationId: org.id };
+    if (process.argv[3] === '--atualizar') {
+      const [demo, others] = await Promise.all([
+        prisma.member.count({ where: { ...where, email: { endsWith: '@demo.example' } } }),
+        prisma.member.count({ where: { ...where, OR: [{ email: null }, { NOT: { email: { endsWith: '@demo.example' } } }] } })]);
+      if (!demo || others) throw new Error('Só atualiza academia que tenha apenas alunos de demonstração. Nada foi alterado.');
+      console.log(await prisma.$transaction((tx) => advance(tx, org), { timeout: 120_000, maxWait: 10_000 }));
+      return;
+    }
     if (process.argv[3] === '--melhorar') {
       const [demo, others, done] = await Promise.all([
         prisma.member.count({ where: { ...where, email: { endsWith: '@demo.example' } } }),

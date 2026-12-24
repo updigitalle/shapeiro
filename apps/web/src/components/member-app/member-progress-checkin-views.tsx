@@ -163,7 +163,7 @@ export function MemberProgressView() {
                     {r.best1RmKg !== null && <p className="text-[12px] tabular-nums text-[var(--shapeiro-ink-muted)]">{copy.estimated}: {num(r.best1RmKg)} kg</p>}
                   </div>
                   <span className="shrink-0 text-right font-display text-[16px] font-semibold tabular-nums text-[var(--shapeiro-ink)]">
-                    {num(r.bestLoadKg!)} kg<span className="block text-[11px] font-normal text-[var(--shapeiro-ink-muted)]">× {r.bestLoadReps}</span>
+                    {num(r.bestLoadKg!)} kg<span className="block text-[12px] font-normal text-[var(--shapeiro-ink-muted)]">× {r.bestLoadReps}</span>
                   </span>
                 </li>
               ))}

@@ -44,10 +44,10 @@ export function MemberShell({ children }: { children: ReactNode }) {
 
   return (
     <MemberFrame>
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[var(--shapeiro-border)] bg-[var(--shapeiro-paper)]/90 px-5 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[var(--shapeiro-border)] bg-[var(--shapeiro-paper)]/90 px-5 pb-1.5 pt-[max(6px,env(safe-area-inset-top))] backdrop-blur">
         <p className="truncate font-display text-[15px] font-semibold tracking-[-0.01em] text-[var(--shapeiro-ink)]" data-testid="member-academy">{profile.academy.name}</p>
         <button type="button" onClick={() => void logout()} aria-label={copy.logout} data-testid="member-logout"
-          className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] text-[var(--shapeiro-ink-muted)] hover:bg-[var(--shapeiro-hover)]">
+          className="-mr-2 inline-flex h-[44px] items-center gap-1.5 rounded-full px-3 text-[13px] text-[var(--shapeiro-ink-muted)] hover:bg-[var(--shapeiro-hover)]">
           <LogOutIcon size={15} />{copy.logout}
         </button>
       </header>
@@ -61,7 +61,7 @@ export function MemberShell({ children }: { children: ReactNode }) {
             return (
               <li key={tab.href} className="flex-1">
                 <Link href={tab.href} aria-current={active ? 'page' : undefined} data-testid={`member-tab-${tab.href.split('/')[2] ?? 'hoje'}`}
-                  className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${active ? 'text-[var(--shapeiro-ink)]' : 'text-[var(--shapeiro-ink-muted)]'}`}>
+                  className={`flex h-16 flex-col items-center justify-center gap-1 text-[12px] font-medium transition-colors ${active ? 'text-[var(--shapeiro-ink)]' : 'text-[var(--shapeiro-ink-muted)]'}`}>
                   <span className={`flex h-7 w-12 items-center justify-center rounded-full ${active ? 'bg-[var(--shapeiro-hover)]' : ''}`}><Icon size={19} /></span>
                   {tab.label}
                 </Link>

@@ -23,7 +23,7 @@ export function Switch({ checked, onCheckedChange, label, disabled, className, .
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-[background-color,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shapeiro-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
+        'relative inline-flex h-6 w-11 shrink-0 after:absolute after:-inset-y-[11px] after:-inset-x-1 after:content-[""] items-center rounded-full border transition-[background-color,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shapeiro-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
         checked
           ? 'border-transparent bg-[var(--shapeiro-ink)]'
           : 'border-[var(--shapeiro-border-strong)] bg-[var(--shapeiro-switch-inactive)]',

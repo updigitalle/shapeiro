@@ -43,7 +43,7 @@ export function PanelHead({ title, hint, action, icon }: { title: ReactNode; hin
 
 export function SeeAll({ href, label = copy.seeAll }: { href: string; label?: string }) {
   return (
-    <Link href={href} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--shapeiro-card)] px-3 py-1.5 text-[12px] font-medium text-[var(--shapeiro-ink-soft)] shadow-[0_1px_0_var(--shapeiro-border)] hover:text-[var(--shapeiro-ink)]">
+    <Link href={href} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--shapeiro-card)] [@media(pointer:coarse)]:min-h-[44px] px-3 py-1.5 text-[12px] font-medium text-[var(--shapeiro-ink-soft)] shadow-[0_1px_0_var(--shapeiro-border)] hover:text-[var(--shapeiro-ink)]">
       {label} <ChevronRightIcon size={13} />
     </Link>
   );

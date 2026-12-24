@@ -148,7 +148,7 @@ export function AssessmentHistory({ items }: { items: Assessment[] }) {
                 </p>
               </div>
             </div>
-            <Link href={`/admin/avaliacoes/${a.id}`} className="inline-flex items-center gap-1 rounded-full border border-[var(--shapeiro-border)] px-3 py-1.5 text-[12px] font-medium text-[var(--shapeiro-ink)] hover:bg-[var(--shapeiro-hover)]">
+            <Link href={`/admin/avaliacoes/${a.id}`} className="inline-flex items-center gap-1 rounded-full border border-[var(--shapeiro-border)] [@media(pointer:coarse)]:min-h-[44px] px-3 py-1.5 text-[12px] font-medium text-[var(--shapeiro-ink)] hover:bg-[var(--shapeiro-hover)]">
               {copy.openSheet} <ChevronRightIcon size={13} />
             </Link>
           </li>

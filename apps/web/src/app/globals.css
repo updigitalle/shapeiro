@@ -111,6 +111,10 @@ input, textarea { caret-color: var(--shapeiro-brand-ink); }
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
   select,
   textarea { font-size: 16px !important; min-height: 44px; }
+
+  /* Botões e links pequenos (h-7 a h-10) crescem até o tamanho do dedo; o que é redondo cresce por igual. */
+  :is(a, button):is([class~='h-7'], [class~='h-8'], [class~='h-9'], [class~='h-10'], [class~='h-11']):not([role='switch']) { min-height: 44px; }
+  :is(a, button):is([class~='w-7'], [class~='w-8'], [class~='w-9'], [class~='w-10'], [class~='min-w-8']):not([role='switch']) { min-width: 44px; }
 }
 
 /* Impressão das fichas (treino e avaliação): só o papel, sempre claro. */

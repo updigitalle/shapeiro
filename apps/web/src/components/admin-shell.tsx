@@ -504,7 +504,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                       onClick={() => {
                         if (closeOnSelect) setMobileMenuOpen(false);
                       }}
-                      className={`relative flex w-full items-center justify-between gap-2.5 rounded-[12px] px-2.5 py-[8px] text-[14.5px] font-medium transition-[background-color,color] duration-150 ${isActive
+                      className={`relative flex w-full items-center justify-between gap-2.5 rounded-[12px] px-2.5 py-[8px] [@media(pointer:coarse)]:min-h-[44px] text-[14.5px] font-medium transition-[background-color,color] duration-150 ${isActive
                         ? 'bg-[var(--shapeiro-rail-active)] text-[var(--shapeiro-rail-ink)]'
                         : 'text-[var(--shapeiro-rail-muted)] hover:bg-[var(--shapeiro-rail-hover)] hover:text-[var(--shapeiro-rail-ink)]'}`}
                       style={{ justifyContent: isCompact ? 'center' : 'space-between' }}
@@ -598,6 +598,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 </button>
               </div>
               {renderNavContent(false, true)}
+              {/* No celular a barra de cima fica só com menu, nome e busca; o resto da conta mora aqui. */}
+              <div className="mt-2 flex items-center gap-2 text-[var(--shapeiro-rail-ink)] sm:hidden">
+                <ThemeSwitch />
+                <button type="button" onClick={() => { setMobileMenuOpen(false); setPasswordOpen(true); }} aria-label={ptBR.shell.password.open} title={ptBR.shell.password.open}
+                  data-testid="open-password-menu" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--shapeiro-rail-hover)]">
+                  <LockIcon size={15} />
+                </button>
+                <button type="button" onClick={() => { void handleLogout(); }} disabled={logoutPending} data-testid="logout-menu"
+                  className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--shapeiro-rail-hover)] px-4 text-[14px] font-medium disabled:opacity-60">
+                  <LogOutIcon size={15} /> {ptBR.common.logout}
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -610,7 +622,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label={ptBR.shell.openMenu}
-                className="relative after:absolute after:-inset-1 after:content-[''] grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink)] lg:hidden"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink)] lg:hidden"
               >
                 <MenuIcon size={17} />
               </button>
@@ -626,30 +638,31 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 onClick={() => setPaletteOpen(true)}
                 aria-label={ptBR.shell.searchButtonLabel}
                 data-testid="command-palette-trigger"
-                className="relative after:absolute after:-inset-1 after:content-[''] inline-flex h-9 items-center gap-2 rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] px-3 text-[13px] text-[var(--shapeiro-ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--shapeiro-border-strong)] hover:text-[var(--shapeiro-ink)] sm:w-[220px] sm:justify-between"
+                className="inline-flex h-9 min-w-[44px] items-center justify-center gap-2 rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] px-3 text-[13px] text-[var(--shapeiro-ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--shapeiro-border-strong)] hover:text-[var(--shapeiro-ink)] md:w-[220px] md:justify-between"
               >
                 <span className="flex items-center gap-2">
                   <SearchIcon size={14} />
-                  <span className="hidden sm:inline">{ptBR.shell.searchButtonLabel}</span>
+                  <span className="hidden md:inline">{ptBR.shell.searchButtonLabel}</span>
                 </span>
-                <kbd className="hidden rounded-[7px] border border-[var(--shapeiro-border)] bg-[var(--shapeiro-field)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--shapeiro-ink-muted)] sm:inline">
+                <kbd className="hidden rounded-[7px] border border-[var(--shapeiro-border)] bg-[var(--shapeiro-field)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--shapeiro-ink-muted)] md:inline">
                   ⌘K
                 </kbd>
               </button>
 
               <button type="button" onClick={() => setPasswordOpen(true)} aria-label={ptBR.shell.password.open} title={ptBR.shell.password.open}
                 data-testid="open-password"
-                className="relative after:absolute after:-inset-1 after:content-[''] grid h-9 w-9 place-items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--shapeiro-border-strong)] hover:text-[var(--shapeiro-ink)]">
+                className="hidden sm:grid h-9 w-9 place-items-center rounded-full border border-[var(--shapeiro-border)] bg-[var(--shapeiro-card)] text-[var(--shapeiro-ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--shapeiro-border-strong)] hover:text-[var(--shapeiro-ink)]">
                 <LockIcon size={14} />
               </button>
 
               <AcademySwitcher />
 
-              <ThemeSwitch />
+              <span className="hidden sm:inline-flex"><ThemeSwitch /></span>
 
               <Button
                 variant="secondary"
                 size="sm"
+                className="max-sm:hidden"
                 leftIcon={<LogOutIcon size={14} />}
                 onClick={() => {
                   void handleLogout();

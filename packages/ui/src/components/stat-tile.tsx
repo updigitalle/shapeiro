@@ -51,7 +51,7 @@ export interface StatTileProps {
 export function StatTile({ label, value, hint, tint = 'plain', art, onClick, active, className, testId }: StatTileProps) {
   const body = (
     <>
-      {art && <CardArt name={art} width={168} lineOpacity={tint === 'dark' ? 0.62 : 0.55} className="-bottom-9 -right-7 origin-bottom-right scale-[0.5] sm:scale-[0.78] xl:scale-[0.9]" />}
+      {art && <CardArt name={art} width={168} lineOpacity={tint === 'dark' ? 0.62 : 0.55} className="-bottom-2 -right-3 origin-bottom-right scale-[0.62] max-[350px]:scale-[0.42] sm:-bottom-9 sm:-right-7 sm:scale-[0.78] xl:scale-[0.9]" />}
       <span className="flex items-start justify-between gap-3">
         <span className="text-[13px] font-semibold leading-tight tracking-[-0.01em] sm:text-[14px]">{label}</span>
         <SlashMark />

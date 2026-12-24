@@ -26,7 +26,7 @@ const compactMoney = (cents: number) => (Math.abs(cents) >= 100_000_00
 function Kpi({ tint, label, value, extra, testId, art, href }: { tint: Tint; label: string; value: string; extra?: React.ReactNode; testId?: string; art: MachineName; href: string }) {
   return (
     <Link href={href} className="block rounded-[22px] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--shapeiro-ink)]" aria-label={`${label}: ${value}`}>
-      <StatTile tint={tint} art={art} label={label} value={value} hint={extra} className="h-full" testId={testId} />
+      <StatTile tint={tint} art={art} label={label} value={value} hint={extra} className="h-full max-sm:min-h-[200px]" testId={testId} />
     </Link>
   );
 }

@@ -148,7 +148,7 @@ export function MemberDetailView({ memberId }: { memberId: string }) {
 
   return (
     <>
-      <Link href="/admin/alunos" className="inline-flex w-fit items-center gap-1.5 text-[13px] text-[var(--shapeiro-ink-muted)] hover:text-[var(--shapeiro-ink)]">
+      <Link href="/admin/alunos" className="inline-flex w-fit items-center [@media(pointer:coarse)]:min-h-[44px] gap-1.5 text-[13px] text-[var(--shapeiro-ink-muted)] hover:text-[var(--shapeiro-ink)]">
         <ChevronLeftIcon size={14} /> {copy.back}
       </Link>
 
@@ -233,7 +233,7 @@ export function MemberDetailView({ memberId }: { memberId: string }) {
               <Panel className="xl:col-span-7" testId="member-subscriptions">
                 <PanelHead icon={<TicketIcon size={16} />} title={copy.subscriptionsTitle}
                   action={showSell ? (
-                    <Link href={sellHref} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--shapeiro-ink)] px-3.5 py-1.5 text-[12px] font-medium text-[var(--shapeiro-card)]">
+                    <Link href={sellHref} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--shapeiro-ink)] [@media(pointer:coarse)]:min-h-[44px] px-3.5 py-1.5 text-[12px] font-medium text-[var(--shapeiro-card)]">
                       <PlusIcon size={13} /> {lastClosed ? copy.reactivate : copy.sellPlan}
                     </Link>
                   ) : undefined} />

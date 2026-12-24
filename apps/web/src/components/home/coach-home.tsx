@@ -65,7 +65,7 @@ export function AttentionList({ coach, className = '', compact = false }: { coac
                   ))}
                 </span>
               )}
-              right={<Link href={action.href} className="shrink-0 rounded-full border border-[var(--shapeiro-border)] px-3 py-1.5 text-[12px] font-medium text-[var(--shapeiro-ink)] hover:bg-[var(--shapeiro-hover)]">{action.label}</Link>} />
+              right={<Link href={action.href} className="inline-flex shrink-0 items-center rounded-full border border-[var(--shapeiro-border)] [@media(pointer:coarse)]:min-h-[44px] px-3 py-1.5 text-[12px] font-medium text-[var(--shapeiro-ink)] hover:bg-[var(--shapeiro-hover)]">{action.label}</Link>} />
           );
         })}</ul>
       )}

@@ -163,7 +163,7 @@ export interface PermissionCatalogEntry {
 export const PERMISSION_CATALOG: readonly PermissionCatalogEntry[] = [
   // Fase 0
   { key: PERMISSIONS.ORGANIZATION_READ, resource: 'organization', action: 'read', description: 'Visualizar dados e configurações da organização' },
-  { key: PERMISSIONS.ORGANIZATION_UPDATE, resource: 'organization', action: 'update', description: 'Atualizar dados e identidade white label da organização' },
+  { key: PERMISSIONS.ORGANIZATION_UPDATE, resource: 'organization', action: 'update', description: 'Atualizar os dados cadastrais da organização' },
   { key: PERMISSIONS.ORGANIZATION_MANAGE_MODULES, resource: 'organization', action: 'manage_modules', description: 'Ativar ou desativar módulos da organização' },
 
   { key: PERMISSIONS.UNITS_READ, resource: 'units', action: 'read', description: 'Listar e consultar unidades' },

@@ -45,7 +45,6 @@ export type MemberAppInviteResponse = z.infer<typeof MemberAppInviteResponseSche
 export const MemberInviteInfoSchema = z.object({
   firstName: z.string(),
   academyName: z.string(),
-  suggestedEmail: z.string().nullable(),
   expiresAt: IsoDateTimeSchema,
 });
 export type MemberInviteInfo = z.infer<typeof MemberInviteInfoSchema>;
@@ -69,7 +68,7 @@ export const MemberProfileSchema = z.object({
   fullName: z.string(),
   email: z.string(),
   academy: z.object({
-    name: z.string(), timezone: z.string(), primaryColor: z.string().nullable(),
+    name: z.string(), timezone: z.string(),
     /** Contato da unidade principal, para o aluno falar com a academia (ADR-025). */
     phone: z.string().nullable().default(null),
     address: z.string().nullable().default(null),

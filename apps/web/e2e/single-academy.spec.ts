@@ -20,9 +20,7 @@ test.describe('Academia única — sem multiunidade no painel (E2E-04, E2E-05)',
     expect(session.user.accessibleUnits.length).toBeGreaterThan(1);
 
     await expect(page.getByTestId('unit-switcher')).toHaveCount(0);
-    await expect(page.getByTestId('academy-name')).toHaveText(
-      session.user.organization.branding.brandName || session.user.organization.name,
-    );
+    await expect(page.getByTestId('academy-name')).toHaveText(session.user.organization.name);
     await expect(page.locator('aside nav a[href="/admin/unidades"]')).toHaveCount(0);
     await expect(page.getByTestId('home-greeting')).toBeVisible();
     await expect(page.getByTestId('academy-card')).toBeVisible();

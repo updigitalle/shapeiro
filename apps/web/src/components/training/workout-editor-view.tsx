@@ -95,7 +95,7 @@ function toInput(draft: Draft): SaveWorkoutPlanInput | string {
 export function WorkoutEditorView({ planId, memberId }: { planId: string | null; memberId?: string | null }) {
   const router = useRouter();
   const { user } = useSession();
-  const gymName = user?.organization.branding.brandName || user?.organization.name || '';
+  const gymName = user?.organization.name ?? '';
   const canRead = hasPermission(user, PERMISSIONS.WORKOUTS_READ);
   const canWrite = hasPermission(user, PERMISSIONS.WORKOUTS_WRITE) && (user?.trainingAreas.workouts ?? false);
 

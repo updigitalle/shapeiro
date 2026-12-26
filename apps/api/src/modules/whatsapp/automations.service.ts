@@ -59,8 +59,8 @@ export class AutomationsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async clock(organizationId: string, now = new Date()): Promise<Clock> {
-    const org = await this.prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, brandName: true, timezone: true } });
-    return { today: businessDateOf(now, org.timezone), tz: org.timezone, academy: org.brandName || org.name, now };
+    const org = await this.prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { name: true, timezone: true } });
+    return { today: businessDateOf(now, org.timezone), tz: org.timezone, academy: org.name, now };
   }
 
   async list(organizationId: string): Promise<WaAutomationList> {

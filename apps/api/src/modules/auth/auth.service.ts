@@ -95,11 +95,6 @@ interface HydratedUserRecord {
     timezone: string;
     currency: string;
     status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED';
-    brandName: string | null;
-    logoUrl: string | null;
-    faviconUrl: string | null;
-    primaryColor: string | null;
-    accentColor: string | null;
     deletedAt: Date | null;
     modules: Array<{
       moduleKey: string;
@@ -762,13 +757,6 @@ export class AuthService {
         timezone: user.organization.timezone,
         currency: user.organization.currency,
         status: user.organization.status,
-        branding: {
-          brandName: user.organization.brandName,
-          logoUrl: user.organization.logoUrl,
-          faviconUrl: user.organization.faviconUrl,
-          primaryColor: user.organization.primaryColor,
-          accentColor: user.organization.accentColor,
-        },
       },
     });
   }

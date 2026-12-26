@@ -9,7 +9,6 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Organization, PERMISSIONS, TENANT_HEADERS, UpdateOrganizationInput, UpdateOrganizationSchema } from '@shapeiro/contracts';
-import { z } from 'zod';
 import { CurrentTenant } from '../../common/decorators/current-user.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
@@ -17,16 +16,7 @@ import { ApiException } from '../../common/exceptions/api.exception';
 import type { TenantContext } from '../../common/types/request-context';
 import type { AuthenticatedUser } from '../../common/types/request-context';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { SafeAssetUrlSchema } from '../../common/utils/url';
 import { OrganizationsService } from './organizations.service';
-
-export const SafeBrandingSchema = UpdateOrganizationSchema.extend({
-  branding: UpdateOrganizationSchema.shape.branding.unwrap().extend({
-    logoUrl: SafeAssetUrlSchema.nullable().optional(),
-    faviconUrl: SafeAssetUrlSchema.nullable().optional(),
-    logoDarkUrl: SafeAssetUrlSchema.nullable().optional(),
-  }).optional(),
-});
 
 @ApiTags('organization')
 @ApiBearerAuth()
@@ -42,7 +32,7 @@ export class OrganizationsController {
     description: 'Unidade ativa opcional validada contra a organização autenticada',
   })
   @ApiOperation({
-    summary: 'Retorna os dados, branding white label e módulos ativos da organização autenticada',
+    summary: 'Retorna os dados e os módulos ativos da organização autenticada',
   })
   @ApiOkResponse({ description: 'Contrato Organization de @shapeiro/contracts' })
   @ApiUnauthorizedResponse({ description: 'Não autenticado' })
@@ -63,10 +53,10 @@ export class OrganizationsController {
 
   @Patch()
   @RequirePermissions(PERMISSIONS.ORGANIZATION_UPDATE)
-  @ApiOperation({ summary: 'Atualiza nome e identidade white label da organização autenticada' })
+  @ApiOperation({ summary: 'Atualiza dados cadastrais e contato de suporte da organização autenticada' })
   @ApiOkResponse({ description: 'Organization atualizado' })
   async updateOrganization(
-    @Body(new ZodValidationPipe(SafeBrandingSchema)) body: UpdateOrganizationInput,
+    @Body(new ZodValidationPipe(UpdateOrganizationSchema)) body: UpdateOrganizationInput,
     @CurrentTenant() tenant: TenantContext,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Organization> {

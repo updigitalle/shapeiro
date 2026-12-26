@@ -119,7 +119,9 @@ describe('App do aluno (MA-01..MA-07)', () => {
     expect(await ctx.prisma.memberAppInvite.count({ where: { tokenHash: token } })).toBe(0);
 
     const info = MemberInviteInfoSchema.parse((await request(ctx.httpServer).get(`/api/v1/member-app/auth/invite?token=${token}`).expect(200)).body);
-    expect(info).toMatchObject({ firstName: 'Ana' });
+    // O nome é o da academia (não a marca antiga) e o e-mail do cadastro não vai para a tela de ativação
+    const org = await ctx.prisma.organization.findUniqueOrThrow({ where: { id: ctx.fixtures.orgA.id }, select: { name: true } });
+    expect(info).toEqual({ firstName: 'Ana', academyName: org.name, expiresAt: info.expiresAt });
     await request(ctx.httpServer).get(`/api/v1/member-app/auth/invite?token=${first}`).expect(404);
 
     const res = await authCall('/activate', { token, email: memberEmail.toUpperCase(), password: MEMBER_PASSWORD }).expect(200);
@@ -136,7 +138,8 @@ describe('App do aluno (MA-01..MA-07)', () => {
     expect(code(await authCall('/activate', { token, email: 'outro@aluno.test', password: MEMBER_PASSWORD }).expect(404))).toBe('NOT_FOUND');
     // Outro aluno não pode usar o mesmo e-mail
     const brunoToken = await invite(members.bruno!);
-    expect(code(await authCall('/activate', { token: brunoToken, email: memberEmail, password: MEMBER_PASSWORD }).expect(409))).toBe('CONFLICT');
+    const taken = ApiErrorEnvelopeSchema.parse((await authCall('/activate', { token: brunoToken, email: memberEmail, password: MEMBER_PASSWORD }).expect(409)).body);
+    expect(taken.error).toMatchObject({ code: 'CONFLICT', message: 'Este e-mail já está em uso no app. Use outro.' });
     // Senha curta é recusada
     await authCall('/activate', { token: brunoToken, email: `bruno.${ctx.fixtures.runId}@aluno.test`, password: '123' }).expect(400);
 

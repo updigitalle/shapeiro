@@ -135,8 +135,8 @@ export class MemberAppService {
     const invite = await this.prisma.memberAppInvite.findUnique({
       where: { tokenHash: inviteHash(token) },
       include: {
-        member: { select: { id: true, fullName: true, socialName: true, email: true, deletedAt: true } },
-        organization: { select: { name: true, brandName: true, status: true, deletedAt: true } },
+        member: { select: { id: true, fullName: true, socialName: true, deletedAt: true } },
+        organization: { select: { name: true, status: true, deletedAt: true } },
       },
     });
     if (!invite || invite.usedAt || invite.expiresAt <= new Date() || invite.member.deletedAt
@@ -150,8 +150,7 @@ export class MemberAppService {
     const name = invite.member.socialName || invite.member.fullName;
     return {
       firstName: name.trim().split(/\s+/)[0] ?? name,
-      academyName: invite.organization.brandName || invite.organization.name,
-      suggestedEmail: invite.member.email?.toLowerCase() ?? null,
+      academyName: invite.organization.name,
       expiresAt: invite.expiresAt.toISOString(),
     };
   }
@@ -275,7 +274,7 @@ export class MemberAppService {
   async profile(m: AuthenticatedMember): Promise<MemberProfile> {
     const [member, org, account, on, unit] = await Promise.all([
       this.prisma.member.findFirst({ where: { organizationId: m.organizationId, id: m.memberId }, select: { fullName: true, socialName: true } }),
-      this.prisma.organization.findUnique({ where: { id: m.organizationId }, select: { name: true, brandName: true, timezone: true, primaryColor: true } }),
+      this.prisma.organization.findUnique({ where: { id: m.organizationId }, select: { name: true, timezone: true } }),
       this.prisma.memberAppAccount.findUnique({ where: { id: m.accountId }, select: { email: true } }),
       this.modulesOn(m.organizationId),
       this.prisma.unit.findFirst({
@@ -291,7 +290,7 @@ export class MemberAppService {
       fullName: name,
       email: account?.email ?? '',
       academy: {
-        name: org?.brandName || org?.name || '', timezone: org?.timezone ?? 'America/Sao_Paulo', primaryColor: org?.primaryColor ?? null,
+        name: org?.name ?? '', timezone: org?.timezone ?? 'America/Sao_Paulo',
         phone: unit?.phone ?? null, address: address || null, instagram: unit?.instagram ?? null, openingHours: unit?.openingHours ?? null,
       },
       crossfitEnabled: on.has('crossfit'),

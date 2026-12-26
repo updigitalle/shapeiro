@@ -287,7 +287,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const brandName = user.organization.branding.brandName || user.organization.name;
+  const academyName = user.organization.name;
   const userName = user.displayName || user.fullName;
 
   // Equipe: abre na primeira aba que a pessoa pode ver (Pessoas, Perfis ou Histórico)
@@ -466,7 +466,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         {!isCompact && (
           <div className="min-w-0">
             <p className="truncate font-display text-[18px] font-bold leading-tight text-[var(--shapeiro-rail-ink)]">
-              {brandName}
+              {academyName}
             </p>
             <p className="truncate text-[12px] text-[var(--shapeiro-rail-muted)]">
               {ptBR.brand.portalAdmin}
@@ -628,7 +628,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </button>
 
               <span className="truncate font-display text-[15px] font-semibold tracking-[-0.01em] text-[var(--shapeiro-ink)]" data-testid="academy-name">
-                {brandName}
+                {academyName}
               </span>
             </div>
 

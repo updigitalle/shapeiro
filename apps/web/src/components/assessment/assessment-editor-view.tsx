@@ -57,7 +57,7 @@ export function AssessmentEditorView({ assessmentId, memberId: memberParam }: { 
   const history = useApiResource(historyLoader, [memberId], canRead && Boolean(memberId));
   const goalLoader = useCallback((signal?: AbortSignal) => progressApi.get(memberId!, 12, signal), [memberId]);
   const progress = useApiResource(goalLoader, [memberId], canRead && Boolean(memberId) && hasPermission(user, PERMISSIONS.WORKOUTS_READ));
-  const gymName = user?.organization.branding.brandName || user?.organization.name || '';
+  const gymName = user?.organization.name ?? '';
   const [mode, setMode] = useState<'sheet' | 'edit'>(assessmentId ? 'sheet' : 'edit');
 
   const [assessment, setAssessment] = useState<Assessment | null>(null);

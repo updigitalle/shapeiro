@@ -52,7 +52,7 @@ test.describe('Fase 7 — App do aluno (E2E-18)', () => {
     const unitId = session.user.activeUnitId ?? session.user.accessibleUnits[0]!.id;
     const headers = { Authorization: `Bearer ${session.tokens.accessToken}`, 'x-unit-id': unitId };
     const member = await staff.request.post(`${E2E_API_BASE_URL}/members`, {
-      headers, data: { fullName: memberName, phone: `3897${String(Date.now()).slice(-7)}` },
+      headers, data: { fullName: memberName, email: `cadastro.${stamp}@app.test`, phone: `3897${String(Date.now()).slice(-7)}` },
     });
     expect(member.status()).toBe(201);
     memberId = ((await member.json()) as { id: string }).id;
@@ -104,6 +104,14 @@ test.describe('Fase 7 — App do aluno (E2E-18)', () => {
     const monitor = attachRuntimeMonitors(phone);
     await gotoHydrated(phone, new URL(activationLink).pathname + new URL(activationLink).search);
     await expect(phone.getByRole('heading', { name: 'Olá, Aluna!' })).toBeVisible();
+    await expect(phone.getByText(copy.activate.subtitle.replace('{academy}', session.user.organization.name))).toBeVisible();
+    // Os três campos abrem vazios, mesmo com e-mail no cadastro, e sem convite para o navegador completar
+    for (const [field, autoComplete] of [['email', 'off'], ['password', 'new-password'], ['confirm', 'new-password']] as const) {
+      await expect(phone.getByTestId(`member-activate-${field}`)).toHaveValue('');
+      await expect(phone.getByTestId(`member-activate-${field}`)).toHaveAttribute('autocomplete', autoComplete);
+    }
+    await phone.getByTestId('member-activate-submit').click();
+    await expect(phone.getByText(copy.activate.emailRequired)).toBeVisible();
     await phone.getByTestId('member-activate-email').fill(email);
     await phone.getByTestId('member-activate-password').fill(password);
     await phone.getByTestId('member-activate-confirm').fill('outra-senha');

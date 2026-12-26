@@ -55,7 +55,7 @@ export function HomeView() {
   const first = (user?.displayName || user?.fullName || '').split(/\s+/)[0] ?? '';
   const dateLine = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   const unit: Unit | undefined = units.data?.find((u) => u.id === activeUnitId) ?? units.data?.find((u) => u.isDefault) ?? units.data?.[0];
-  const academyName = user?.organization.branding.brandName || user?.organization.name || ptBR.brand.name;
+  const academyName = user?.organization.name ?? '';
   const address = unit ? [unit.address.addressLine1, [unit.address.city, unit.address.state].filter(Boolean).join(' - ')].filter(Boolean).join(', ') : '';
 
   const d = home.data;

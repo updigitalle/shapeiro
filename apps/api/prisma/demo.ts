@@ -301,7 +301,7 @@ async function improve(tx: Prisma.TransactionClient, org: { id: string }): Promi
   const base = { organizationId };
   const unit = await tx.unit.findFirstOrThrow({ where: { organizationId, isDefault: true } });
   const desk = (await tx.user.findFirstOrThrow({ where: { organizationId, role: { code: 'RECEPTIONIST' } } })).id;
-  await tx.organization.update({ where: { id: organizationId }, data: { supportPhone: null, logoUrl: '/icon.svg', portalTagline: 'Musculação, lutas, pilates e dança num só lugar' } });
+  await tx.organization.update({ where: { id: organizationId }, data: { supportPhone: null } });
   await tx.unit.update({ where: { id: unit.id }, data: { phone: '22900000000', email: 'contato@demo.example', instagram: null,
     openingHours: 'Seg a sex, 6h às 22h · Sáb, 8h às 12h', addressLine1: 'Rua Exemplo, 100', neighborhood: 'Centro', city: 'Cidade Exemplo', state: 'RJ' } });
 

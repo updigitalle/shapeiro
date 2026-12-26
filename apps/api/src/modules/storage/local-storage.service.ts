@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, resolve, sep } from 'node:path';
+import { dirname, resolve, sep } from 'node:path';
 
 const KEY_PATTERN = /^[a-z0-9][a-z0-9/_-]*\.[a-z0-9]{2,5}$/i;
 
@@ -16,7 +16,8 @@ export class LocalStorageService {
 
   constructor(config: ConfigService) {
     const dir = config.get<string>('STORAGE_LOCAL_DIR') || './uploads';
-    this.root = isAbsolute(dir) ? dir : resolve(process.cwd(), dir);
+    // Sempre pelo resolve: no Windows, C:/dados vira C:\dados e a conferência do pathOf funciona.
+    this.root = resolve(dir);
     const driver = (config.get<string>('STORAGE_DRIVER') || 'local').toLowerCase();
     if (driver !== 'local') {
       this.logger.warn(`STORAGE_DRIVER=${driver} ainda não é suportado; os arquivos vão para ${this.root}.`);

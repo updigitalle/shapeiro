@@ -47,10 +47,12 @@ describe('Biblioteca de exercícios — utilitários', () => {
   });
 
   it('armazenamento local não deixa a chave sair da pasta', () => {
-    const storage = new LocalStorageService(config({ STORAGE_LOCAL_DIR: '/tmp/shapeiro-storage-spec' }));
-    expect(storage.pathOf('org/abc/exercises/1.png')).toBe('/tmp/shapeiro-storage-spec/org/abc/exercises/1.png');
-    for (const bad of ['../etc/passwd.txt', 'org/../../x.png', '/abs/path.png', 'org/abc', 'org/a b.png']) {
-      expect(() => storage.pathOf(bad)).toThrow();
+    for (const dir of ['/tmp/shapeiro-storage-spec', '/tmp/shapeiro-storage-spec/']) {
+      const storage = new LocalStorageService(config({ STORAGE_LOCAL_DIR: dir }));
+      expect(storage.pathOf('org/abc/exercises/1.png')).toBe(resolve('/tmp/shapeiro-storage-spec/org/abc/exercises/1.png'));
+      for (const bad of ['../etc/passwd.txt', 'org/../../x.png', '/abs/path.png', 'C:/abs/path.png', '..\\x.png', 'org/abc', 'org/a b.png']) {
+        expect(() => storage.pathOf(bad)).toThrow();
+      }
     }
   });
 

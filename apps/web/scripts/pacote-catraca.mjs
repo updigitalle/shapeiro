@@ -2,6 +2,8 @@
  * Monta public/catraca/shapeiro-catraca.zip a partir dos arquivos da pasta.
  *   node scripts/pacote-catraca.mjs           gera
  *   node scripts/pacote-catraca.mjs --confere falha se o zip estiver velho
+ * As quebras de linha são fixas por arquivo, para o zip não depender do checkout: CRLF no .cmd
+ * (Windows) e LF no resto (com CRLF, o .command não abre no Mac).
  * Zip sem compressão, escrito à mão: sem dependência e com a permissão de execução do .command.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -13,7 +15,8 @@ const FILES = [['LEIA-ME.txt', 0o644], ['iniciar-catraca.cmd', 0o644], ['iniciar
 const DATE = ((2026 - 1980) << 9) | (12 << 5) | 1;
 const parts = []; const central = []; let offset = 0;
 for (const [file, mode] of FILES) {
-  const data = readFileSync(dir + file); const name = Buffer.from(`catraca-shapeiro/${file}`);
+  const text = readFileSync(dir + file, 'utf8').replaceAll('\r\n', '\n');
+  const data = Buffer.from(file.endsWith('.cmd') ? text.replaceAll('\n', '\r\n') : text); const name = Buffer.from(`catraca-shapeiro/${file}`);
   const common = Buffer.alloc(26);
   common.writeUInt16LE(20, 0); common.writeUInt16LE(0x0800, 2); common.writeUInt16LE(DATE, 8);
   common.writeUInt32LE(crc32(data), 10); common.writeUInt32LE(data.length, 14); common.writeUInt32LE(data.length, 18); common.writeUInt16LE(name.length, 22);

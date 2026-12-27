@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
-import { HexColorSchema } from '@shapeiro/contracts';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -20,7 +19,6 @@ interface ThemeContextValue {
   isDark: boolean;
   setTheme: (next: ThemeMode) => void;
   toggleTheme: () => void;
-  applyBrandPrimary: (hexColor: string | null | undefined) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -88,24 +86,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setTheme(theme === 'dark' ? 'light' : 'dark');
   }, [theme, setTheme]);
 
-  const applyBrandPrimary = useCallback((hexColor: string | null | undefined) => {
-    const root = document.documentElement;
-    if (hexColor && HexColorSchema.safeParse(hexColor).success) {
-      root.style.setProperty('--shapeiro-brand-primary', hexColor);
-    } else {
-      root.style.removeProperty('--shapeiro-brand-primary');
-    }
-  }, []);
-
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
       isDark: theme === 'dark',
       setTheme,
       toggleTheme,
-      applyBrandPrimary,
     }),
-    [theme, setTheme, toggleTheme, applyBrandPrimary],
+    [theme, setTheme, toggleTheme],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

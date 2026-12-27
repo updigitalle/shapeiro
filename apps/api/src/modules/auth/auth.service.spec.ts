@@ -69,11 +69,6 @@ function createHydratedUser(params: {
       timezone: 'America/Sao_Paulo',
       currency: 'BRL',
       status: 'ACTIVE' as const,
-      brandName: 'Shapeiro A',
-      logoUrl: null,
-      faviconUrl: null,
-      primaryColor: '#d95838',
-      accentColor: '#267d4c',
       deletedAt: null,
       modules: [
         { moduleKey: 'core', enabled: true },

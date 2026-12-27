@@ -24,6 +24,7 @@ export const memberAppPtBR = {
     subtitle: '{academy} liberou o app para você. Escolha o e-mail e a senha para entrar.',
     email: 'E-mail',
     password: 'Senha',
+    emailRequired: 'Digite o e-mail.',
     passwordHint: 'Pelo menos 8 caracteres.',
     confirm: 'Repita a senha',
     mismatch: 'As senhas não são iguais.',

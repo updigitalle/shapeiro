@@ -164,7 +164,6 @@ test.describe('Permissões no painel (E2E-09)', () => {
     await navigateInShell(page, '/admin/organizacao');
     await expect(page.getByRole('heading', { level: 1, name: ptBR.admin.nav.organization })).toBeVisible();
     await expect(page.getByTestId('edit-organization-profile')).toHaveCount(0);
-    await expect(page.getByTestId('edit-organization-branding')).toHaveCount(0);
 
     // Rotas sem permissão por URL direta: mensagem tratada, sem tela quebrada
     for (const [path, permission] of [

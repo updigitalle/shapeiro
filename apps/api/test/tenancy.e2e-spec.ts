@@ -1,6 +1,5 @@
 import {
   ApiErrorEnvelopeSchema,
-  OrganizationBrandingSchema,
   OrganizationSchema,
   TENANT_HEADERS,
 } from '@shapeiro/contracts';
@@ -9,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createPhase0TestContext,
   loginAs,
+  PHASE0_TEST_ALLOWED_ORIGIN,
   type Phase0TestContext,
   teardownPhase0TestContext,
 } from './helpers/phase0-test-harness';
@@ -189,14 +189,13 @@ describe('Fase 0 — Isolamento Multi-Tenant e Proteções Web (TEN-01..TEN-05)'
     expect(headerRes.headers['x-powered-by']).toBeUndefined();
     expect(headerRes.headers[TENANT_HEADERS.REQUEST_ID]).toBeDefined();
 
-    // 4. Contrato white label (T06): URLs javascript: e data:text/html DEVEM ser rejeitadas
-    const dangerousLogo = OrganizationBrandingSchema.safeParse({
-      brandName: 'Shapeiro',
-      logoUrl: 'javascript:alert(1)',
-      faviconUrl: null,
-      primaryColor: '#d95838',
-      accentColor: '#267d4c',
-    });
-    expect(dangerousLogo.success).toBe(false);
+    // 4. Marca e nome não são da academia: a API recusa os campos e nada muda no banco
+    const before = await ctx.prisma.organization.findUniqueOrThrow({ where: { id: ctx.fixtures.orgA.id } });
+    for (const body of [{ name: 'Outro nome' }, { branding: { primaryColor: '#000000' } }, { logoUrl: 'javascript:alert(1)' }]) {
+      await request(ctx.httpServer).patch('/api/v1/organization').set('Authorization', `Bearer ${adminAToken}`)
+        .set('Origin', PHASE0_TEST_ALLOWED_ORIGIN).send(body).expect(400);
+    }
+    const after = await ctx.prisma.organization.findUniqueOrThrow({ where: { id: ctx.fixtures.orgA.id } });
+    expect(after).toEqual(before);
   });
 });

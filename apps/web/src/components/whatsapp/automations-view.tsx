@@ -30,7 +30,7 @@ export function AutomationsView() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!canRead) return <AdminAccessDenied permission={PERMISSIONS.CRM_READ} />;
-  const academy = user?.organization.branding.brandName || user?.organization.name || EXAMPLE.academia!;
+  const academy = user?.organization.name || EXAMPLE.academia!;
   const values = { ...EXAMPLE, academia: academy };
 
   const toggle = async (a: WaAutomation, on: boolean) => {

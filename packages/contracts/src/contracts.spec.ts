@@ -58,13 +58,6 @@ describe('@shapeiro/contracts — Fase 0', () => {
         timezone: 'America/Sao_Paulo',
         currency: 'BRL',
         status: 'ACTIVE',
-        branding: {
-          brandName: 'Shapeiro',
-          logoUrl: null,
-          faviconUrl: null,
-          primaryColor: '#d95838',
-          accentColor: '#267d4c',
-        },
       },
     };
 
@@ -87,13 +80,6 @@ describe('@shapeiro/contracts — Fase 0', () => {
       timezone: 'America/Sao_Paulo',
       currency: 'BRL',
       status: 'ACTIVE',
-      branding: {
-        brandName: 'Shapeiro',
-        logoUrl: null,
-        faviconUrl: null,
-        primaryColor: '#d95838',
-        accentColor: null,
-      },
       enabledModules: ['core'],
       createdAt: NOW,
       updatedAt: NOW,
@@ -178,13 +164,6 @@ describe('@shapeiro/contracts — Fase 0', () => {
           timezone: 'America/Sao_Paulo',
           currency: 'BRL',
           status: 'ACTIVE',
-          branding: {
-            brandName: null,
-            logoUrl: null,
-            faviconUrl: null,
-            primaryColor: null,
-            accentColor: null,
-          },
         },
       },
     });

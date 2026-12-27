@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   AuthTokensSchema,
   MemberSchema,
-  OrganizationBrandingSchema,
   SafeAssetUrlSchema,
   SessionUserSchema,
-  UpdateOrganizationBrandingSchema,
+  UpdateOrganizationSchema,
 } from './index';
 
 describe('URLs de assets e transporte de refresh token', () => {
@@ -18,8 +17,6 @@ describe('URLs de assets e transporte de refresh token', () => {
     expect(SafeAssetUrlSchema.parse(url)).toBe(url);
     expect(SessionUserSchema.shape.avatarUrl.parse(url)).toBe(url);
     expect(MemberSchema.shape.avatarUrl.parse(url)).toBe(url);
-    expect(UpdateOrganizationBrandingSchema.parse({ logoUrl: url, faviconUrl: url, logoDarkUrl: url }))
-      .toEqual({ logoUrl: url, faviconUrl: url, logoDarkUrl: url });
   });
 
   it.each([
@@ -36,15 +33,14 @@ describe('URLs de assets e transporte de refresh token', () => {
     expect(SafeAssetUrlSchema.safeParse(url).success).toBe(false);
     expect(SessionUserSchema.shape.avatarUrl.safeParse(url).success).toBe(false);
     expect(MemberSchema.shape.avatarUrl.safeParse(url).success).toBe(false);
-    for (const field of ['logoUrl', 'faviconUrl', 'logoDarkUrl']) {
-      expect(UpdateOrganizationBrandingSchema.safeParse({ [field]: url }).success).toBe(false);
-    }
   });
 
-  it('mantém branding e avatar nulos compatíveis com a Fase 0', () => {
-    expect(OrganizationBrandingSchema.parse({
-      brandName: null, logoUrl: null, faviconUrl: null, primaryColor: null, accentColor: null,
-    }).logoUrl).toBeNull();
+  it('a academia não muda nome nem marca pelo contrato, só cadastro e contato de suporte', () => {
+    expect(Object.keys(UpdateOrganizationSchema.shape).sort())
+      .toEqual(['document', 'legalName', 'locale', 'supportEmail', 'supportPhone', 'timezone']);
+  });
+
+  it('mantém avatar nulo compatível com a Fase 0', () => {
     expect(SessionUserSchema.shape.avatarUrl.parse(null)).toBeNull();
   });
 

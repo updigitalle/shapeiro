@@ -43,13 +43,13 @@ export class TurnstileBridgeService implements OnModuleInit, OnModuleDestroy {
 
   async hello(device: AccessDevice, input: BridgeHello): Promise<BridgeDeviceInfo> {
     const [org] = await Promise.all([
-      this.prisma.organization.findUniqueOrThrow({ where: { id: device.organizationId }, select: { name: true, brandName: true } }),
+      this.prisma.organization.findUniqueOrThrow({ where: { id: device.organizationId }, select: { name: true } }),
       this.prisma.accessDevice.update({
         where: { id: device.id }, data: { lastSeenAt: new Date(), bridgeVersion: input.version, deviceOnline: input.deviceOnline, deviceInfo: input.deviceInfo },
       }),
     ]);
     return {
-      id: device.id, name: device.name, kind: device.kind, enabled: device.enabled, academy: org.brandName || org.name,
+      id: device.id, name: device.name, kind: device.kind, enabled: device.enabled, academy: org.name,
       entrySide: device.entrySide === 'anticlockwise' ? 'anticlockwise' : 'clockwise',
     };
   }

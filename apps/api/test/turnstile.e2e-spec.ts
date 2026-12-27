@@ -105,7 +105,7 @@ describe('Catraca no check-in (ADR-028)', () => {
     await request(ctx.httpServer).post('/api/v1/turnstile-bridge/hello').send({ version: '1' }).expect(401);
     await api(token).get('/members').expect(401);
     const hi = await ponte().post('/hello', { version: '1.0.0', deviceOnline: true, deviceInfo: 'Simulador' }).expect(200);
-    expect(hi.body).toMatchObject({ id: deviceId, academy: 'Shapeiro A', enabled: true });
+    expect(hi.body).toMatchObject({ id: deviceId, academy: `Academia Shapeiro A (${ctx.fixtures.runId})`, enabled: true });
     expect((await api(reception).get('/turnstiles').expect(200)).body.items[0]).toMatchObject({ bridgeOnline: true, deviceOnline: true });
   });
 

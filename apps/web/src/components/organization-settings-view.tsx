@@ -2,8 +2,8 @@
 
 import { useCallback, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { HexColorSchema, PERMISSIONS, UpdateOrganizationSchema } from '@shapeiro/contracts';
-import type { Organization, OrganizationBranding, Unit, UpdateOrganizationInput } from '@shapeiro/contracts';
+import { PERMISSIONS, UpdateOrganizationSchema } from '@shapeiro/contracts';
+import type { Organization, Unit, UpdateOrganizationInput } from '@shapeiro/contracts';
 import {
   BandCard,
   BuildingIcon,
@@ -19,7 +19,9 @@ import { ptBR } from '../i18n';
 import { organizationApi, unitsApi } from '../lib/api';
 import { apiErrorFeedback, zodFieldErrors } from '../lib/form-errors';
 import type { FieldErrors } from '../lib/form-errors';
+import { fillTemplate } from '../lib/i18n-format';
 import { hasPermission } from '../lib/permissions';
+import { formatPhone } from '../lib/ops-format';
 import { useApiResource } from '../lib/use-api-resource';
 import { AdminNoticeCard, useAdminShell } from './admin-shell';
 import { FormAlert } from './admin/form-alert';
@@ -38,10 +40,10 @@ const TIMEZONES = [
   'America/Rio_Branco',
 ];
 
-type DrawerKind = 'profile' | 'branding' | null;
+type DrawerKind = 'profile' | 'contact' | null;
 
 export function OrganizationSettingsView() {
-  const { user, refreshSession } = useSession();
+  const { user, activeUnitId, refreshSession } = useSession();
   const { refreshTick } = useAdminShell();
   const copy = ptBR.admin.organization;
   const canRead = hasPermission(user, PERMISSIONS.ORGANIZATION_READ);
@@ -49,6 +51,11 @@ export function OrganizationSettingsView() {
 
   const loader = useCallback((signal?: AbortSignal) => organizationApi.get(signal), []);
   const org = useApiResource(loader, [refreshTick], canRead);
+  // Endereço e contato ficam na unidade da academia (ADR-007) e aparecem no app do aluno (ADR-025).
+  const canEditContact = hasPermission(user, PERMISSIONS.UNITS_UPDATE);
+  const unitsLoader = useCallback((signal?: AbortSignal) => unitsApi.list(signal), []);
+  const units = useApiResource(unitsLoader, [refreshTick], hasPermission(user, PERMISSIONS.UNITS_READ));
+  const unit: Unit | undefined = units.data?.find((u) => u.id === activeUnitId) ?? units.data?.find((u) => u.isDefault) ?? units.data?.[0];
   const [drawer, setDrawer] = useState<DrawerKind>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -61,6 +68,7 @@ export function OrganizationSettingsView() {
     await refreshSession({ silent: true });
   };
 
+  const openDrawer = (kind: DrawerKind) => { setNotice(null); setDrawer(kind); };
   const data = org.data;
 
   return (
@@ -79,7 +87,9 @@ export function OrganizationSettingsView() {
       ) : (
         <BandCard>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.35fr]">
-            <BrandPreview organization={data} />
+            <AcademySummary organization={data} unit={unit}
+              onEditProfile={canUpdate ? () => openDrawer('profile') : undefined}
+              onEditContact={canEditContact ? () => openDrawer('contact') : undefined} />
 
             <InnerCard className="flex flex-col gap-4">
               <SectionHeader
@@ -90,7 +100,7 @@ export function OrganizationSettingsView() {
                       variant="secondary"
                       size="sm"
                       leftIcon={<PencilIcon size={14} />}
-                      onClick={() => setDrawer('profile')}
+                      onClick={() => openDrawer('profile')}
                       data-testid="edit-organization-profile"
                     >
                       {copy.editProfile}
@@ -99,98 +109,59 @@ export function OrganizationSettingsView() {
                 }
               />
               <dl className="grid grid-cols-1 gap-x-4 gap-y-3 border-t border-[var(--shapeiro-border)] pt-4 text-[13px] sm:grid-cols-2">
-                <Field label={copy.fields.name} value={data.name} />
+                <Field label={copy.fields.name} value={data.name} hint={copy.nameHint} wide />
                 <Field label={copy.fields.legalName} value={data.legalName} />
                 <Field label={copy.fields.document} value={data.document} numeric />
+                <Field label={copy.fields.supportPhone} value={data.supportPhone && formatPhone(data.supportPhone)} numeric />
+                <Field label={copy.fields.supportEmail} value={data.supportEmail} />
               </dl>
             </InnerCard>
           </div>
 
-          <ContactCard />
-
-          <InnerCard className="flex flex-col gap-4">
-            <SectionHeader
-              title={copy.brandingTitle}
-              action={
-                canUpdate ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    leftIcon={<PencilIcon size={14} />}
-                    onClick={() => setDrawer('branding')}
-                    data-testid="edit-organization-branding"
-                  >
-                    {copy.editBranding}
-                  </Button>
-                ) : undefined
-              }
-            />
-            <dl className="grid grid-cols-1 gap-x-4 gap-y-3 border-t border-[var(--shapeiro-border)] pt-4 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
-              <Field label={copy.fields.brandName} value={data.branding.brandName} />
-              <Field label={copy.fields.portalTagline} value={data.branding.portalTagline} />
-              <Field label={copy.fields.logoUrl} value={data.branding.logoUrl} breakAll />
-              <Field label={copy.fields.primaryColor} value={data.branding.primaryColor} swatch />
-              <Field label={copy.fields.accentColor} value={data.branding.accentColor} swatch />
-            </dl>
-          </InnerCard>
+          {unit && <ContactCard unit={unit} onEdit={canEditContact ? () => openDrawer('contact') : undefined} />}
         </BandCard>
       )}
 
       {data && canUpdate && (
-        <>
-          <ProfileDrawer
-            key={`profile-${data.updatedAt}`}
-            open={drawer === 'profile'}
-            organization={data}
-            onClose={() => setDrawer(null)}
-            onSaved={(updated) => void handleSaved(updated)}
-          />
-          <BrandingDrawer
-            key={`branding-${data.updatedAt}`}
-            open={drawer === 'branding'}
-            organization={data}
-            onClose={() => setDrawer(null)}
-            onSaved={(updated) => void handleSaved(updated)}
-          />
-        </>
+        <ProfileDrawer
+          key={`profile-${data.updatedAt}`}
+          open={drawer === 'profile'}
+          organization={data}
+          onClose={() => setDrawer(null)}
+          onSaved={(updated) => void handleSaved(updated)}
+        />
+      )}
+      {unit && canEditContact && (
+        <AcademyContactDrawer
+          open={drawer === 'contact'}
+          unit={unit}
+          onClose={() => setDrawer(null)}
+          onSaved={() => { setDrawer(null); setNotice(ptBR.ops.academy.saved); void units.reload(); }}
+        />
       )}
     </>
   );
 }
 
-/** Endereço e contato ficam na unidade da academia (ADR-007) e aparecem no app do aluno (ADR-025). */
-function ContactCard() {
-  const { user, activeUnitId } = useSession();
+function ContactCard({ unit, onEdit }: { unit: Unit; onEdit?: () => void }) {
   const a = ptBR.ops.academy;
-  const canEdit = hasPermission(user, PERMISSIONS.UNITS_UPDATE);
-  const loader = useCallback((signal?: AbortSignal) => unitsApi.list(signal), []);
-  const units = useApiResource(loader, [], hasPermission(user, PERMISSIONS.UNITS_READ));
-  const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const unit: Unit | undefined = units.data?.find((u) => u.id === activeUnitId) ?? units.data?.find((u) => u.isDefault) ?? units.data?.[0];
-  if (!unit) return null;
   const street = [unit.address.addressLine1, unit.address.neighborhood].filter(Boolean).join(' · ');
-  const cityLine = [[unit.address.city, unit.address.state].filter(Boolean).join(' - '), unit.address.postalCode].filter(Boolean).join(' · ');
+  const cityLine = [[unit.address.city, unit.address.state].filter(Boolean).join('/'), unit.address.postalCode].filter(Boolean).join(' · ');
   return (
     <InnerCard className="flex flex-col gap-4" data-testid="academy-contact-card">
-      <SectionHeader title={a.contactTitle} action={canEdit ? (
-        <Button variant="secondary" size="sm" leftIcon={<PencilIcon size={14} />} onClick={() => { setSaved(false); setEditing(true); }} data-testid="edit-academy-contact-settings">
+      <SectionHeader title={a.contactTitle} action={onEdit ? (
+        <Button variant="secondary" size="sm" leftIcon={<PencilIcon size={14} />} onClick={onEdit} data-testid="edit-academy-contact-settings">
           {a.editContact}
         </Button>
       ) : undefined} />
-      {saved && <p className="text-[13px] text-[var(--shapeiro-positive)]">{a.saved}</p>}
       <dl className="grid grid-cols-1 gap-x-4 gap-y-3 border-t border-[var(--shapeiro-border)] pt-4 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
         <Field label={a.address} value={[street, cityLine].filter(Boolean).join(', ') || null} />
-        <Field label={a.phone} value={unit.phone} numeric />
+        <Field label={a.phone} value={unit.phone && formatPhone(unit.phone)} numeric />
         <Field label={a.email} value={unit.email} />
         <Field label={a.instagram} value={unit.instagram ? `@${unit.instagram}` : null} />
         <Field label={a.openingHours} value={unit.openingHours} />
       </dl>
       <p className="text-[12px] text-[var(--shapeiro-ink-muted)]">{a.appHint}</p>
-      {canEdit && (
-        <AcademyContactDrawer open={editing} unit={unit} onClose={() => setEditing(false)}
-          onSaved={() => { setEditing(false); setSaved(true); void units.reload(); }} />
-      )}
     </InnerCard>
   );
 }
@@ -206,70 +177,83 @@ function SectionHeader({ title, action }: { title: string; action?: ReactNode })
   );
 }
 
-function ColorSwatch({ color }: { color: string | null | undefined }) {
-  const valid = color && HexColorSchema.safeParse(color).success;
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-block h-4 w-4 shrink-0 rounded-full border border-[var(--shapeiro-border-strong)]"
-      style={valid ? { backgroundColor: color } : undefined}
-    />
-  );
-}
-
-function Field({
-  label,
-  value,
-  numeric,
-  swatch,
-  breakAll,
-}: {
+function Field({ label, value, numeric, hint, wide }: {
   label: string;
   value: string | null | undefined;
   numeric?: boolean;
-  swatch?: boolean;
-  breakAll?: boolean;
+  hint?: string;
+  wide?: boolean;
 }) {
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
       <dt className="text-[12px] text-[var(--shapeiro-ink-muted)]">{label}</dt>
-      <dd
-        className={`mt-0.5 flex items-center gap-2 whitespace-pre-line font-medium text-[var(--shapeiro-ink)] ${numeric ? 'tabular-nums' : ''} ${breakAll ? 'break-all' : ''}`}
-      >
-        {swatch && value && <ColorSwatch color={value} />}
+      <dd className={`mt-0.5 whitespace-pre-line font-medium text-[var(--shapeiro-ink)] [overflow-wrap:anywhere] ${numeric ? 'tabular-nums' : ''}`}>
         {value || <span className="font-normal text-[var(--shapeiro-ink-muted)]">{ptBR.common.notProvided}</span>}
       </dd>
+      {hint && <dd className="mt-0.5 text-[12px] text-[var(--shapeiro-ink-muted)]">{hint}</dd>}
     </div>
   );
 }
 
-function BrandPreview({ organization }: { organization: Organization }) {
+/** Resumo para o dono: o que o aluno vê no app e o que ainda falta preencher (tocar abre o formulário certo). */
+function AcademySummary({ organization, unit, onEditProfile, onEditContact }: {
+  organization: Organization;
+  unit: Unit | undefined;
+  onEditProfile?: () => void;
+  onEditContact?: () => void;
+}) {
   const copy = ptBR.admin.organization;
-  const branding = organization.branding;
+  const a = ptBR.ops.academy;
+  // Mesma montagem de endereço do app do aluno
+  const address = unit && [unit.address.addressLine1, unit.address.neighborhood, [unit.address.city, unit.address.state].filter(Boolean).join('/')].filter(Boolean).join(' · ');
+  const visible = unit ? [unit.openingHours, address, unit.phone && formatPhone(unit.phone), unit.instagram && `@${unit.instagram}`].filter(Boolean) : [];
+  const missing = [
+    ...(unit ? [
+      { label: a.address, empty: !unit.address.addressLine1, onEdit: onEditContact },
+      { label: a.phone, empty: !unit.phone, onEdit: onEditContact },
+      { label: a.email, empty: !unit.email, onEdit: onEditContact },
+      { label: a.instagram, empty: !unit.instagram, onEdit: onEditContact },
+      { label: a.openingHours, empty: !unit.openingHours, onEdit: onEditContact },
+    ] : []),
+    { label: copy.fields.legalName, empty: !organization.legalName, onEdit: onEditProfile },
+    { label: copy.fields.document, empty: !organization.document, onEdit: onEditProfile },
+  ].filter((item) => item.empty);
+  const chip = 'inline-flex items-center rounded-full bg-[var(--shapeiro-focus-chip)] px-3.5 text-[13px] text-[var(--shapeiro-focus-ink)]';
+
   return (
     <FocusCard
-      eyebrow={copy.focusEyebrow}
-      title={branding.brandName || organization.name}
-      subtitle={branding.portalTagline || copy.taglineFallback}
+      eyebrow={copy.summaryEyebrow}
+      title={organization.name}
+      subtitle={unit && unit.name !== organization.name ? unit.name : undefined}
       icon={<BuildingIcon size={18} />}
+      art={false}
+      data-testid="academy-summary"
     >
-      <div className="flex flex-col gap-2 border-t border-[var(--shapeiro-focus-border)] pt-4">
-        <p className="text-[12px] text-[var(--shapeiro-focus-muted)]">{copy.colorsLabel}</p>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              [copy.colorPrimary, branding.primaryColor],
-              [copy.colorAccent, branding.accentColor],
-            ] as const
-          ).map(([label, color]) => (
-            <span
-              key={label}
-              className="inline-flex items-center gap-2 rounded-full bg-[var(--shapeiro-focus-chip)] px-3 py-1 text-[12px] text-[var(--shapeiro-focus-ink)]"
-            >
-              <ColorSwatch color={color} />
-              {label}: {color ?? copy.colorUnset}
-            </span>
-          ))}
+      <div className="flex flex-col gap-4 border-t border-[var(--shapeiro-focus-border)] pt-4">
+        {unit && (
+          <div className="flex flex-col gap-1.5" data-testid="academy-summary-contact">
+            <p className="text-[12px] text-[var(--shapeiro-focus-muted)]">{copy.summaryContact}</p>
+            {visible.length > 0
+              ? visible.map((line) => <p key={line} className="whitespace-pre-line text-[14px] tabular-nums [overflow-wrap:anywhere]">{line}</p>)
+              : <p className="text-[14px]">{copy.summaryNoContact}</p>}
+          </div>
+        )}
+        <div className="flex flex-col gap-2" data-testid="academy-summary-missing">
+          <p className="text-[12px] text-[var(--shapeiro-focus-muted)]">{missing.length > 0 ? copy.summaryMissing : copy.summaryComplete}</p>
+          {missing.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {missing.map((item) => (
+                <li key={item.label}>
+                  {item.onEdit ? (
+                    <button type="button" onClick={item.onEdit} aria-label={fillTemplate(copy.summaryFill, { field: item.label })}
+                      className={`${chip} h-11 transition-opacity duration-150 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shapeiro-focus-ink)] sm:h-9`}>
+                      {item.label}
+                    </button>
+                  ) : <span className={`${chip} h-9`}>{item.label}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </FocusCard>
@@ -298,10 +282,7 @@ function useOrganizationSubmit(onSaved: (organization: Organization) => void) {
       setFormError(ptBR.errors.validationFailed);
       return;
     }
-    const hasChanges =
-      Object.keys(parsed.data).filter((key) => key !== 'branding').length > 0 ||
-      Object.keys(parsed.data.branding ?? {}).length > 0;
-    if (!hasChanges) {
+    if (Object.keys(parsed.data).length === 0) {
       setFormError(ptBR.admin.organization.noChanges);
       return;
     }
@@ -342,18 +323,20 @@ const orNull = (value: string) => (value.trim() ? value.trim() : null);
 
 function ProfileDrawer({ open, organization, onClose, onSaved }: OrgDrawerProps) {
   const copy = ptBR.admin.organization;
-  const [name, setName] = useState(organization.name);
   const [legalName, setLegalName] = useState(organization.legalName ?? '');
   const [document, setDocument] = useState(organization.document ?? '');
   const [timezone, setTimezone] = useState(organization.timezone);
+  const [supportPhone, setSupportPhone] = useState(organization.supportPhone ?? '');
+  const [supportEmail, setSupportEmail] = useState(organization.supportEmail ?? '');
   const { submitting, formError, fieldErrors, submit, reset } = useOrganizationSubmit(onSaved);
 
   const close = () => {
     if (submitting) return;
-    setName(organization.name);
     setLegalName(organization.legalName ?? '');
     setDocument(organization.document ?? '');
     setTimezone(organization.timezone);
+    setSupportPhone(organization.supportPhone ?? '');
+    setSupportEmail(organization.supportEmail ?? '');
     reset();
     onClose();
   };
@@ -361,10 +344,11 @@ function ProfileDrawer({ open, organization, onClose, onSaved }: OrgDrawerProps)
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const candidate: UpdateOrganizationInput = {};
-    if (name.trim() !== organization.name) candidate.name = name.trim();
     if (orNull(legalName) !== organization.legalName) candidate.legalName = orNull(legalName);
     if (orNull(document) !== organization.document) candidate.document = orNull(document);
     if (timezone !== organization.timezone) candidate.timezone = timezone;
+    if (orNull(supportPhone) !== organization.supportPhone) candidate.supportPhone = orNull(supportPhone);
+    if (orNull(supportEmail) !== organization.supportEmail) candidate.supportEmail = orNull(supportEmail);
     void submit(candidate);
   };
 
@@ -381,18 +365,11 @@ function ProfileDrawer({ open, organization, onClose, onSaved }: OrgDrawerProps)
       <form id="organization-profile-form" onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         {formError && <FormAlert message={formError} />}
         <Input
-          label={copy.fields.name}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          error={fieldErrors.name}
-          required
-          autoFocus
-        />
-        <Input
           label={copy.fields.legalName}
           value={legalName}
           onChange={(event) => setLegalName(event.target.value)}
           error={fieldErrors.legalName}
+          autoFocus
         />
         <Input
           label={copy.fields.document}
@@ -400,6 +377,20 @@ function ProfileDrawer({ open, organization, onClose, onSaved }: OrgDrawerProps)
           onChange={(event) => setDocument(event.target.value)}
           error={fieldErrors.document}
           inputMode="numeric"
+        />
+        <Input
+          type="tel"
+          label={copy.fields.supportPhone}
+          value={supportPhone}
+          onChange={(event) => setSupportPhone(event.target.value)}
+          error={fieldErrors.supportPhone}
+        />
+        <Input
+          type="email"
+          label={copy.fields.supportEmail}
+          value={supportEmail}
+          onChange={(event) => setSupportEmail(event.target.value)}
+          error={fieldErrors.supportEmail}
         />
         <Select
           label={copy.fields.timezone}
@@ -413,83 +404,6 @@ function ProfileDrawer({ open, organization, onClose, onSaved }: OrgDrawerProps)
             </option>
           ))}
         </Select>
-      </form>
-    </Drawer>
-  );
-}
-
-type BrandingTextKey = keyof OrganizationBranding;
-
-const BRANDING_FIELDS: ReadonlyArray<{
-  key: BrandingTextKey;
-  type?: 'email' | 'tel';
-  hint?: 'assetUrl' | 'color' | 'customDomain';
-  placeholder?: string;
-}> = [
-  { key: 'brandName' },
-  { key: 'portalTagline' },
-  { key: 'logoUrl', hint: 'assetUrl', placeholder: 'https://' },
-  { key: 'logoDarkUrl', hint: 'assetUrl', placeholder: 'https://' },
-  { key: 'faviconUrl', hint: 'assetUrl', placeholder: 'https://' },
-  { key: 'primaryColor', hint: 'color', placeholder: '#000000' },
-  { key: 'accentColor', hint: 'color', placeholder: '#000000' },
-  { key: 'supportEmail', type: 'email' },
-  { key: 'supportPhone', type: 'tel' },
-  { key: 'customDomain', hint: 'customDomain' },
-];
-
-function initialBranding(branding: OrganizationBranding): Record<BrandingTextKey, string> {
-  return Object.fromEntries(
-    BRANDING_FIELDS.map(({ key }) => [key, branding[key] ?? '']),
-  ) as Record<BrandingTextKey, string>;
-}
-
-function BrandingDrawer({ open, organization, onClose, onSaved }: OrgDrawerProps) {
-  const copy = ptBR.admin.organization;
-  const [values, setValues] = useState(() => initialBranding(organization.branding));
-  const { submitting, formError, fieldErrors, submit, reset } = useOrganizationSubmit(onSaved);
-
-  const close = () => {
-    if (submitting) return;
-    setValues(initialBranding(organization.branding));
-    reset();
-    onClose();
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const branding: Record<string, string | null> = {};
-    for (const { key } of BRANDING_FIELDS) {
-      const next = orNull(values[key]);
-      if (next !== (organization.branding[key] ?? null)) branding[key] = next;
-    }
-    void submit({ branding });
-  };
-
-  return (
-    <Drawer
-      open={open}
-      title={copy.brandingDrawerTitle}
-      closeLabel={ptBR.common.close}
-      onClose={close}
-      footer={<DrawerFooter formId="organization-branding-form" submitting={submitting} onCancel={close} />}
-    >
-      <form id="organization-branding-form" onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-        {formError && <FormAlert message={formError} />}
-        {BRANDING_FIELDS.map(({ key, type, hint, placeholder }, index) => (
-          <Input
-            key={key}
-            name={key}
-            type={type ?? 'text'}
-            label={copy.fields[key]}
-            hint={hint ? copy.hints[hint] : undefined}
-            placeholder={placeholder}
-            value={values[key]}
-            onChange={(event) => setValues((prev) => ({ ...prev, [key]: event.target.value }))}
-            error={fieldErrors[`branding.${key}`]}
-            autoFocus={index === 0}
-          />
-        ))}
       </form>
     </Drawer>
   );

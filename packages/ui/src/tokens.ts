@@ -1,6 +1,6 @@
 /**
  * Tokens visuais base herdados da identidade Rito.
- * Sobrescritas white label por organização atuam sobre `--shapeiro-brand-primary`.
+ * A identidade é uma só para todas as academias.
  */
 export const SHAPEIRO_TOKENS = {
   light: {

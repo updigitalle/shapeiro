@@ -18,29 +18,17 @@ export class OrganizationsService {
     input: UpdateOrganizationInput): Promise<Organization> {
     const existing = await this.prisma.organization.findFirst({ where: { id: organizationId, deletedAt: null }, select: { id: true } });
     if (!existing) throw new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Organização não encontrada.');
-    const branding = input.branding;
     await this.prisma.organization.update({ where: { id: organizationId }, data: {
-      ...('name' in input ? { name: input.name } : {}),
       ...('legalName' in input ? { legalName: input.legalName } : {}),
       ...('document' in input ? { document: input.document } : {}),
       ...('locale' in input ? { locale: input.locale } : {}),
       ...('timezone' in input ? { timezone: input.timezone } : {}),
-      ...(branding ? {
-        ...('brandName' in branding ? { brandName: branding.brandName } : {}),
-        ...('logoUrl' in branding ? { logoUrl: branding.logoUrl } : {}),
-        ...('faviconUrl' in branding ? { faviconUrl: branding.faviconUrl } : {}),
-        ...('primaryColor' in branding ? { primaryColor: branding.primaryColor } : {}),
-        ...('accentColor' in branding ? { accentColor: branding.accentColor } : {}),
-        ...('logoDarkUrl' in branding ? { logoDarkUrl: branding.logoDarkUrl } : {}),
-        ...('customDomain' in branding ? { customDomain: branding.customDomain } : {}),
-        ...('portalTagline' in branding ? { portalTagline: branding.portalTagline } : {}),
-        ...('supportEmail' in branding ? { supportEmail: branding.supportEmail } : {}),
-        ...('supportPhone' in branding ? { supportPhone: branding.supportPhone } : {}),
-      } : {}),
+      ...('supportEmail' in input ? { supportEmail: input.supportEmail } : {}),
+      ...('supportPhone' in input ? { supportPhone: input.supportPhone } : {}),
     } });
     await this.audit.record({ organizationId, actorUserId, action: 'organization.updated',
       resourceType: 'organization', resourceId: organizationId,
-      metadata: { fields: Object.keys(input), brandingFields: branding ? Object.keys(branding) : [] },
+      metadata: { fields: Object.keys(input) },
     });
     return this.getCurrentOrganization(organizationId);
   }
@@ -86,18 +74,8 @@ export class OrganizationsService {
       timezone: org.timezone,
       currency: org.currency,
       status: org.status,
-      branding: {
-        brandName: org.brandName,
-        logoUrl: org.logoUrl,
-        faviconUrl: org.faviconUrl,
-        primaryColor: org.primaryColor,
-        accentColor: org.accentColor,
-        logoDarkUrl: org.logoDarkUrl,
-        customDomain: org.customDomain,
-        portalTagline: org.portalTagline,
-        supportEmail: org.supportEmail,
-        supportPhone: org.supportPhone,
-      },
+      supportEmail: org.supportEmail,
+      supportPhone: org.supportPhone,
       enabledModules,
       createdAt: org.createdAt.toISOString(),
       updatedAt: org.updatedAt.toISOString(),

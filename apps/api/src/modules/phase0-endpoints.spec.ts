@@ -1,4 +1,4 @@
-import { PERMISSIONS } from '@shapeiro/contracts';
+import { PERMISSIONS, UpdateOrganizationSchema } from '@shapeiro/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import type { AuthenticatedUser, RequestWithContext, TenantContext } from '../common/types/request-context';
@@ -11,7 +11,7 @@ import type { AuthService } from './auth/auth.service';
 import type { PasswordService } from './auth/password.service';
 import type { TokenService } from './auth/token.service';
 import { ModulesService } from './modules/modules.service';
-import { SafeBrandingSchema } from './organizations/organizations.controller';
+import { OrganizationsService } from './organizations/organizations.service';
 import type { InvitesService } from './invites/invites.service';
 import { UsersService } from './users/users.service';
 
@@ -58,16 +58,35 @@ describe('[T03/T05] POST /auth/refresh com cookie HttpOnly', () => {
   });
 });
 
-describe('PATCH /organization — white label seguro', () => {
-  const pipe = new ZodValidationPipe(SafeBrandingSchema);
-  it('rejeita javascript: e data: em URLs de logo/ícone e aceita https', () => {
-    expect(() => pipe.transform({ branding: { logoUrl: 'javascript:alert(1)' } })).toThrow();
-    expect(() => pipe.transform({ branding: { faviconUrl: 'data:image/png;base64,AAAA' } })).toThrow();
-    expect(() => pipe.transform({ organizationId: 'org_b' })).toThrow();
-    expect(() => pipe.transform({ branding: { logoUrl: 'http://cdn.example.com/logo.png' } })).toThrow();
-    expect(pipe.transform({ branding: { logoUrl: '/uploads/logo.png' } })).toMatchObject({ branding: { logoUrl: '/uploads/logo.png' } });
-    expect(pipe.transform({ name: 'Academia', branding: { logoUrl: 'https://cdn.example.com/logo.png' } }))
-      .toMatchObject({ branding: { logoUrl: 'https://cdn.example.com/logo.png' } });
+describe('PATCH /organization: a academia não muda nome nem marca', () => {
+  const pipe = new ZodValidationPipe(UpdateOrganizationSchema);
+
+  it.each([
+    { name: 'Outro nome' }, { brandName: 'Marca' }, { branding: { logoUrl: 'https://cdn.example.com/logo.png' } },
+    { logoUrl: '/uploads/logo.png' }, { faviconUrl: null }, { logoDarkUrl: null }, { primaryColor: '#d95838' },
+    { accentColor: '#267d4c' }, { customDomain: 'portal.academia.com.br' }, { portalTagline: 'Frase' }, { organizationId: 'org_b' },
+  ])('recusa %o', (body) => {
+    expect(() => pipe.transform(body)).toThrow();
+  });
+
+  it('aceita cadastro e contato de suporte', () => {
+    const body = { legalName: 'Academia LTDA', document: null, supportEmail: 'contato@academia.test', supportPhone: '3833330000' };
+    expect(pipe.transform(body)).toEqual(body);
+  });
+
+  it('grava só o que veio e devolve a academia sem campos de marca', async () => {
+    const now = new Date('2026-12-26T12:00:00.000Z');
+    const row = {
+      id: 'org_a', name: 'Academia Centro', slug: 'academia-centro', legalName: null, document: null, locale: 'pt-BR',
+      timezone: 'America/Sao_Paulo', currency: 'BRL', status: 'ACTIVE', brandName: 'Marca antiga', primaryColor: '#d95838',
+      logoUrl: '/logo.svg', supportEmail: null, supportPhone: '3833330000', modules: [{ moduleKey: 'core' }], createdAt: now, updatedAt: now,
+    };
+    const prisma = { organization: { findFirst: vi.fn().mockResolvedValue(row), update: vi.fn() } };
+    const service = new OrganizationsService(prisma as unknown as PrismaService, audit() as unknown as AuditService);
+    const result = await service.updateCurrentOrganization('org_a', 'usr', { supportPhone: '3833330000' });
+    expect(prisma.organization.update).toHaveBeenCalledWith({ where: { id: 'org_a' }, data: { supportPhone: '3833330000' } });
+    expect(result).toMatchObject({ name: 'Academia Centro', supportPhone: '3833330000' });
+    for (const key of ['branding', 'brandName', 'primaryColor', 'logoUrl']) expect(result).not.toHaveProperty(key);
   });
 });
 

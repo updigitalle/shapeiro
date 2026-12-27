@@ -1,10 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CreateAcademySchema, ResetLinkSchema, type CreateAcademyInput, type ResetLinkInput } from '@shapeiro/contracts';
+import {
+  CreateAcademySchema, ResetLinkSchema, UpdateAcademyModulesSchema, UpdateAcademySchema,
+  type CreateAcademyInput, type ResetLinkInput, type UpdateAcademyInput, type UpdateAcademyModulesInput,
+} from '@shapeiro/contracts';
 import { Public } from '../../common/decorators/public.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { BillingService } from './billing.service';
 import { PlatformGuard } from './platform.guard';
+import { PlatformOverviewService } from './platform-overview.service';
 import { PlatformService } from './platform.service';
 
 @ApiTags('platform')
@@ -13,7 +17,11 @@ import { PlatformService } from './platform.service';
 @UseGuards(PlatformGuard)
 @Controller('platform')
 export class PlatformController {
-  constructor(private readonly service: PlatformService, private readonly billing: BillingService) {}
+  constructor(private readonly service: PlatformService, private readonly billing: BillingService,
+    private readonly overviewService: PlatformOverviewService) {}
+
+  @Get('overview')
+  overview() { return this.overviewService.get(); }
 
   @Get('academies')
   list() { return this.service.list(); }
@@ -24,9 +32,24 @@ export class PlatformController {
   @Get('academies/:id')
   detail(@Param('id') id: string) { return this.service.detail(id); }
 
+  @Patch('academies/:id')
+  update(@Param('id') id: string, @Body(new ZodValidationPipe(UpdateAcademySchema)) body: UpdateAcademyInput) { return this.service.update(id, body); }
+
+  @Put('academies/:id/modules')
+  modules(@Param('id') id: string, @Body(new ZodValidationPipe(UpdateAcademyModulesSchema)) body: UpdateAcademyModulesInput) {
+    return this.service.setModules(id, body.modules);
+  }
+
+  @Get('invoices')
+  invoices() { return this.service.invoices(); }
+
   @Post('invoices/:id/pay')
   @HttpCode(HttpStatus.NO_CONTENT)
   pay(@Param('id') id: string) { return this.billing.pay(id); }
+
+  @Post('invoices/:id/unpay')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  unpay(@Param('id') id: string) { return this.billing.unpay(id); }
 
   @Post('academies/:id/invite')
   invite(@Param('id') id: string) { return this.service.inviteOwner(id); }

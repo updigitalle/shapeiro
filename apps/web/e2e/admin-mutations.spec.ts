@@ -160,18 +160,11 @@ test.describe('Permissões no painel (E2E-09)', () => {
     await expect(page.getByTestId('academy-card')).toBeVisible();
     await expect(page.getByTestId('edit-academy-contact')).toHaveCount(0);
 
-    // Organização e Módulos: sem edição; interruptores bloqueados
+    // Organização: sem edição
     await navigateInShell(page, '/admin/organizacao');
     await expect(page.getByRole('heading', { level: 1, name: ptBR.admin.nav.organization })).toBeVisible();
     await expect(page.getByTestId('edit-organization-profile')).toHaveCount(0);
     await expect(page.getByTestId('edit-organization-branding')).toHaveCount(0);
-
-    await navigateInShell(page, '/admin/modulos');
-    await expect(page.getByText(ptBR.admin.modules.readOnlyHint)).toBeVisible();
-    const switches = page.locator('[role="switch"][aria-label^="Ativar ou desativar"]');
-    await expect(switches.first()).toBeVisible();
-    for (const element of await switches.all()) await expect(element).toBeDisabled();
-    await expect(page.getByTestId('save-modules')).toHaveCount(0);
 
     // Rotas sem permissão por URL direta: mensagem tratada, sem tela quebrada
     for (const [path, permission] of [

@@ -78,7 +78,6 @@ export interface AdminNavItem {
 export const ADMIN_ROUTES = {
   overview: '/admin',
   organization: '/admin/organizacao',
-  modules: '/admin/modulos',
   users: '/admin/usuarios',
   roles: '/admin/perfis',
   audit: '/admin/auditoria',
@@ -435,7 +434,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         description: ptBR.admin.navDescriptions.organization,
         permission: PERMISSIONS.ORGANIZATION_READ,
         icon: <SettingsIcon size={16} />,
-        also: [ADMIN_ROUTES.rules, ADMIN_ROUTES.modules],
+        also: [ADMIN_ROUTES.rules],
       },
       {
         id: 'users',

@@ -19,19 +19,13 @@ import { addDaysIso, mondayOfIso, weekdayOf, wodSummary } from './wod-format';
 const copy = ptBR.ops.crossfit;
 const heading = 'font-display text-[17px] font-semibold tracking-[-0.01em] text-[var(--shapeiro-ink)]';
 
-/** Aviso quando o módulo está desligado, com atalho para Módulos (quem pode ligar). */
+/** Aviso quando o CrossFit não faz parte do contrato da academia. */
 export function CrossfitModuleOff() {
-  const { user } = useSession();
   return (
     <InnerCard className="flex flex-col items-start gap-3" data-testid="crossfit-module-off">
       <span className="grid h-10 w-10 place-items-center rounded-full bg-[var(--shapeiro-field)] text-[var(--shapeiro-ink)]"><TimerIcon size={18} /></span>
       <h2 className={heading}>{copy.moduleOff.title}</h2>
       <p className="max-w-prose text-[14px] text-[var(--shapeiro-ink-muted)]">{copy.moduleOff.text}</p>
-      {hasPermission(user, PERMISSIONS.ORGANIZATION_READ) && (
-        <Link href="/admin/modulos" className="inline-flex h-9 items-center rounded-full bg-[var(--shapeiro-ink)] px-4 text-[13px] font-medium text-[var(--shapeiro-card)]">
-          {copy.moduleOff.action}
-        </Link>
-      )}
     </InnerCard>
   );
 }

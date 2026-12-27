@@ -13,7 +13,6 @@ const pages = [
   ['/admin', /^(Bom dia|Boa tarde|Boa noite),/],
   ['/admin/organizacao', ptBR.admin.nav.organization],
   // Academia e Equipe são uma página com abas: o título é o da seção
-  ['/admin/modulos', ptBR.admin.nav.organization],
   ['/admin/regras', ptBR.admin.nav.organization],
   ['/admin/usuarios', ptBR.admin.nav.users],
   ['/admin/perfis', ptBR.admin.nav.users],

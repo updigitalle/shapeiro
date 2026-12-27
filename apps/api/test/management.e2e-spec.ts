@@ -82,20 +82,11 @@ describe('Fase 0 — Gestão central com banco real', () => {
     expect(await ctx.prisma.user.count({ where: { email: `cross.${ctx.fixtures.runId}@phase0.test` } })).toBe(0);
   });
 
-  it('bloqueia gestão sem permissão e preserva o módulo core', async () => {
+  it('bloqueia gestão sem permissão', async () => {
     await request(ctx.httpServer).get('/api/v1/users')
       .set('Authorization', `Bearer ${viewerA}`).expect(403);
     await request(ctx.httpServer).get('/api/v1/audit-logs')
       .set('Authorization', `Bearer ${viewerA}`).expect(403);
-    await request(ctx.httpServer).patch('/api/v1/modules')
-      .set('Authorization', `Bearer ${viewerA}`)
-      .send({ modules: [{ moduleKey: 'finance', enabled: false }] }).expect(403);
-    await request(ctx.httpServer).patch('/api/v1/modules')
-      .set('Authorization', `Bearer ${adminA}`)
-      .send({ modules: [{ moduleKey: 'core', enabled: false }] }).expect(400);
-    expect((await ctx.prisma.organizationModule.findUniqueOrThrow({
-      where: { organizationId_moduleKey: { organizationId: ctx.fixtures.orgA.id, moduleKey: 'core' } },
-    })).enabled).toBe(true);
   });
 
   it('rejeita cursor de auditoria de outro tenant', async () => {
@@ -107,13 +98,10 @@ describe('Fase 0 — Gestão central com banco real', () => {
       .set('Authorization', `Bearer ${adminA}`).expect(400);
   });
 
-  it('MOD-01: base não desliga, módulo que ainda não existe não liga e os opcionais ligam e desligam', async () => {
-    const patch = (modules: object[]) => request(ctx.httpServer).patch('/api/v1/modules')
-      .set('Authorization', `Bearer ${adminA}`).send({ modules });
-    await patch([{ moduleKey: 'finance', enabled: false }]).expect(400);
-    await patch([{ moduleKey: 'access', enabled: false }]).expect(400);
-    await patch([{ moduleKey: 'inventory_pos', enabled: true }]).expect(400);
-    await patch([{ moduleKey: 'workouts', enabled: false }, { moduleKey: 'crm', enabled: false }, { moduleKey: 'portals', enabled: false }]).expect(200);
-    await patch([{ moduleKey: 'workouts', enabled: true }, { moduleKey: 'crm', enabled: true }, { moduleKey: 'portals', enabled: true }]).expect(200);
+  it('MOD-01: a academia vê os módulos contratados, mas não liga nem desliga nenhum (é do vendedor)', async () => {
+    const list = await request(ctx.httpServer).get('/api/v1/modules').set('Authorization', `Bearer ${adminA}`).expect(200);
+    expect(list.body.modules.length).toBeGreaterThan(0);
+    await request(ctx.httpServer).patch('/api/v1/modules').set('Authorization', `Bearer ${adminA}`)
+      .send({ modules: [{ moduleKey: 'workouts', enabled: false }] }).expect(404);
   });
 });

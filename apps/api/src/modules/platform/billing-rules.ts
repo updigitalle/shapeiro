@@ -21,3 +21,9 @@ export function dueDatesBetween(from: string, until: string, dueDay: number): st
     if (month > 12) { month = 1; year += 1; }
   }
 }
+
+/** Vencimentos que faltam emitir: um por mês, mesmo que o dia do vencimento tenha mudado. */
+export function datesToIssue({ from, until, dueDay, issued }: { from: string; until: string; dueDay: number; issued: string[] }): string[] {
+  const months = new Set(issued.map((date) => date.slice(0, 7)));
+  return dueDatesBetween(from, until, dueDay).filter((date) => !months.has(date.slice(0, 7)));
+}

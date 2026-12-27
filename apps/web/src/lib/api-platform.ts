@@ -1,15 +1,18 @@
 import {
-  AcademyDetailSchema, CreatedAcademySchema, InviteLinkSchema, PlatformAcademyListSchema, PlatformSessionSchema,
-  type AcademyDetail, type CreateAcademyInput, type CreatedAcademy, type InviteLink, type PlatformAcademy,
-  type PlatformLoginInput, type PlatformSessionResponse,
+  AcademyDetailSchema, CreatedAcademySchema, InviteLinkSchema, PlatformAcademyListSchema, PlatformInvoiceListSchema,
+  PlatformOverviewSchema, PlatformSessionSchema,
+  type AcademyDetail, type CreateAcademyInput, type CreatedAcademy, type InviteLink, type ModuleKey, type PlatformAcademy,
+  type PlatformInvoiceRow, type PlatformLoginInput, type PlatformOverview, type PlatformSessionResponse, type UpdateAcademyInput,
 } from '@shapeiro/contracts';
 import { API_BASE_URL, ShapeiroApiError, toShapeiroApiError } from './api-client';
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
 
 /** Sessão do vendedor: separada da sessão das academias, token só na memória. */
 let accessToken: string | null = null;
 let inflight: Promise<PlatformSessionResponse> | null = null;
 
-async function send(path: string, method: 'GET' | 'POST', body?: unknown): Promise<unknown> {
+async function send(path: string, method: Method, body?: unknown): Promise<unknown> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
     credentials: 'include',
@@ -39,7 +42,7 @@ function refresh(): Promise<PlatformSessionResponse> {
   return pending;
 }
 
-async function authed(path: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<unknown> {
+async function authed(path: string, method: Method = 'GET', body?: unknown): Promise<unknown> {
   if (!accessToken) await refresh();
   try {
     return await send(path, method, body);
@@ -58,6 +61,12 @@ export const platformApi = {
     await send('/platform/auth/logout', 'POST');
     accessToken = null;
   },
+  async overview(): Promise<PlatformOverview> {
+    return PlatformOverviewSchema.parse(await authed('/platform/overview'));
+  },
+  async invoices(): Promise<PlatformInvoiceRow[]> {
+    return PlatformInvoiceListSchema.parse(await authed('/platform/invoices')).items;
+  },
   async list(): Promise<PlatformAcademy[]> {
     return PlatformAcademyListSchema.parse(await authed('/platform/academies')).items;
   },
@@ -73,8 +82,14 @@ export const platformApi = {
   async setBlocked(id: string, blocked: boolean): Promise<void> {
     await authed(`/platform/academies/${id}/${blocked ? 'block' : 'unblock'}`, 'POST');
   },
-  async pay(invoiceId: string): Promise<void> {
-    await authed(`/platform/invoices/${invoiceId}/pay`, 'POST');
+  async update(id: string, input: UpdateAcademyInput): Promise<AcademyDetail> {
+    return AcademyDetailSchema.parse(await authed(`/platform/academies/${id}`, 'PATCH', input));
+  },
+  async setModules(id: string, modules: ModuleKey[]): Promise<AcademyDetail> {
+    return AcademyDetailSchema.parse(await authed(`/platform/academies/${id}/modules`, 'PUT', { modules }));
+  },
+  async setPaid(invoiceId: string, paid: boolean): Promise<void> {
+    await authed(`/platform/invoices/${invoiceId}/${paid ? 'pay' : 'unpay'}`, 'POST');
   },
   async resetLink(email: string): Promise<InviteLink> {
     return InviteLinkSchema.parse(await authed('/platform/accounts/reset-link', 'POST', { email }));

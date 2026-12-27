@@ -1,72 +1,22 @@
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TurnstileService } from '../src/modules/turnstile/turnstile.service';
-import {
-  createPhase0TestContext,
-  loginAs,
-  PHASE0_TEST_PASSWORD,
-  removeOperationalData,
-  type Phase0TestContext,
-  teardownPhase0TestContext,
-} from './helpers/phase0-test-harness';
-
-const ORIGIN = 'http://localhost:3000';
-const PASSWORD = 'SenhaDoDono!2026';
+import { loginAs, PHASE0_TEST_PASSWORD } from './helpers/phase0-test-harness';
+import { createSellerContext, PASSWORD, tokenOf, type SellerContext } from './helpers/seller-harness';
 
 describe('Painel do vendedor', () => {
-  let ctx: Phase0TestContext;
-  let seller: { Authorization: string };
-  let sellerCookie: string[];
-  const orgIds: string[] = [];
-  let adminId = '';
-
-  const http = () => request(ctx.httpServer);
-  const post = (path: string, body: object = {}) => http().post(`/api/v1${path}`).set('Origin', ORIGIN).send(body);
-  const tokenOf = (invite: { path: string }) => invite.path.split('/').pop()!;
-
-  async function newAcademy(label: string, ownerEmail = `dono.${label.toLowerCase()}.${ctx.fixtures.runId}@vendedor.test`) {
-    const res = await post('/platform/academies', {
-      name: `Academia ${label}`, ownerName: 'Dono Novo', ownerEmail, priceCents: 19900, dueDay: 10,
-    }).set(seller).expect(201);
-    orgIds.push(res.body.academy.id);
-    return { id: res.body.academy.id as string, email: ownerEmail, invite: res.body.invite };
-  }
-
-  async function activeOwner(label: string) {
-    const academy = await newAcademy(label);
-    await post(`/invites/${tokenOf(academy.invite)}/accept`, { password: PASSWORD }).expect(204);
-    const login = await post('/auth/login', { email: academy.email, password: PASSWORD }).expect(200);
-    return { ...academy, auth: { Authorization: `Bearer ${login.body.tokens.accessToken}` },
-      cookie: login.headers['set-cookie'] as unknown as string[], userId: login.body.user.id as string };
-  }
-
+  let s: SellerContext;
+  let ctx: SellerContext['ctx'];
+  let http: SellerContext['http'];
+  let post: SellerContext['post'];
+  let seller: SellerContext['seller'];
+  let sellerCookie: SellerContext['sellerCookie'];
+  let newAcademy: SellerContext['newAcademy'];
+  let activeOwner: SellerContext['activeOwner'];
   beforeAll(async () => {
-    ctx = await createPhase0TestContext();
-    const email = `vendedor.${ctx.fixtures.runId}@vendedor.test`;
-    adminId = (await ctx.prisma.platformAdmin.create({
-      data: { email, passwordHash: await ctx.passwordService.hash(PHASE0_TEST_PASSWORD) },
-    })).id;
-    const login = await post('/platform/auth/login', { email, password: PHASE0_TEST_PASSWORD }).expect(200);
-    seller = { Authorization: `Bearer ${login.body.accessToken}` };
-    sellerCookie = login.headers['set-cookie'] as unknown as string[];
+    s = await createSellerContext();
+    ({ ctx, http, post, seller, sellerCookie, newAcademy, activeOwner } = s);
   });
-
-  afterAll(async () => {
-    if (!ctx) return;
-    const where = { organizationId: { in: orgIds } };
-    await removeOperationalData(ctx.prisma, orgIds);
-    await ctx.prisma.auditLog.deleteMany({ where });
-    await ctx.prisma.refreshToken.deleteMany({ where });
-    await ctx.prisma.userUnitAccess.deleteMany({ where });
-    await ctx.prisma.user.deleteMany({ where });
-    await ctx.prisma.rolePermission.deleteMany({ where });
-    await ctx.prisma.role.deleteMany({ where });
-    await ctx.prisma.unit.deleteMany({ where });
-    await ctx.prisma.organizationModule.deleteMany({ where });
-    await ctx.prisma.organization.deleteMany({ where: { id: { in: orgIds } } });
-    await ctx.prisma.platformAdmin.deleteMany({ where: { id: adminId } });
-    await teardownPhase0TestContext(ctx);
-  });
+  afterAll(async () => { await s?.close(); });
 
   it('a senha de quem foi convidado por outra academia antes não pode ser criada pelo link de uma academia nova', async () => {
     const email = `disputada.${ctx.fixtures.runId}@vendedor.test`;

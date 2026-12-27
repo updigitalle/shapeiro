@@ -25,7 +25,7 @@ export function Switch({ checked, onCheckedChange, label, disabled, className, .
       className={cn(
         'relative inline-flex h-6 w-11 shrink-0 after:absolute after:-inset-y-[11px] after:-inset-x-1 after:content-[""] items-center rounded-full border transition-[background-color,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--shapeiro-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
         checked
-          ? 'border-transparent bg-[var(--shapeiro-ink)]'
+          ? 'border-transparent bg-[var(--shapeiro-brand)]'
           : 'border-[var(--shapeiro-border-strong)] bg-[var(--shapeiro-switch-inactive)]',
         className,
       )}
@@ -34,7 +34,7 @@ export function Switch({ checked, onCheckedChange, label, disabled, className, .
       <span
         aria-hidden="true"
         className={cn(
-          'absolute h-[18px] w-[18px] rounded-full bg-[var(--shapeiro-switch-thumb)] shadow-[var(--shapeiro-shadow-card)] transition-transform duration-150',
+          'absolute h-[18px] w-[18px] rounded-full bg-[var(--shapeiro-card)] shadow-[var(--shapeiro-shadow-card)] transition-transform duration-150',
           checked ? 'translate-x-[22px]' : 'translate-x-[2px]',
         )}
       />

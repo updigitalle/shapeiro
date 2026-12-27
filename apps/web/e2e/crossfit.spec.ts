@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
+import type { LoginResponse } from '@shapeiro/contracts';
 import { ptBR } from '../src/i18n';
 import {
   assertRealBackendReady,
@@ -8,6 +9,7 @@ import {
   loginViaUi,
   navigateInShell,
   PHASE0_E2E_USERS,
+  setModulesAsSeller,
 } from './helpers/phase0-e2e';
 
 const copy = ptBR.ops.crossfit;
@@ -21,6 +23,7 @@ test.describe('Fase 6 — CrossFit com o dono da academia A (E2E-17)', () => {
   let context: BrowserContext;
   let page: Page;
   let wodUrl = '';
+  let session: LoginResponse;
   const stamp = Date.now().toString(36);
   const athletes = [`Atleta Um ${stamp}`, `Atleta Dois ${stamp}`];
   const memberUrls: string[] = [];
@@ -33,14 +36,14 @@ test.describe('Fase 6 — CrossFit com o dono da academia A (E2E-17)', () => {
     });
     page = await context.newPage();
     await assertRealBackendReady(page);
-    await loginViaUi(page, PHASE0_E2E_USERS.ownerA);
+    session = await loginViaUi(page, PHASE0_E2E_USERS.ownerA);
   });
 
   test.afterAll(async () => {
     await context?.close();
   });
 
-  test('E2E-17a: liga o módulo, cria o WOD pelo benchmark Fran e lança resultados com ranking', async () => {
+  test('E2E-17a: vendedor liga o módulo, cria o WOD pelo benchmark Fran e lança resultados com ranking', async () => {
     const monitor = attachRuntimeMonitors(page);
     for (const [i, name] of athletes.entries()) {
       await navigateInShell(page, '/admin/alunos');
@@ -53,15 +56,12 @@ test.describe('Fase 6 — CrossFit com o dono da academia A (E2E-17)', () => {
       memberUrls.push(new URL(page.url()).pathname);
     }
 
-    // Desligado por padrão: aviso com atalho para Módulos
+    // Fora do contrato: aviso, sem item no menu. Quem liga é o vendedor, no painel admin.
     await gotoHydrated(page, '/admin/crossfit');
     await expect(page.getByTestId('crossfit-module-off')).toBeVisible();
     await expect(page.getByRole('link', { name: ptBR.admin.nav.crossfit })).toHaveCount(0);
-    await page.getByRole('link', { name: copy.moduleOff.action }).click();
-    await page.waitForURL(/\/admin\/modulos$/);
-    await page.getByRole('switch', { name: /desativar CrossFit$/ }).click();
-    await page.getByTestId('save-modules').click();
-    await expect(page.getByTestId('save-modules')).toHaveCount(0);
+    await setModulesAsSeller(page, session.user.organization.id, ['schedule', 'workouts', 'assessments', 'portals', 'crm', 'crossfit']);
+    await gotoHydrated(page, '/admin');
     await page.getByRole('link', { name: ptBR.admin.nav.crossfit }).first().click();
     await page.waitForURL(/\/admin\/crossfit$/);
 

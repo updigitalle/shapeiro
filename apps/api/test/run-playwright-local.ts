@@ -87,9 +87,20 @@ async function seedOwner(prisma: PrismaService, fixtures: Phase0Fixtures): Promi
   return { email };
 }
 
+/** Quem usa o painel admin (/plataforma), com a mesma senha das outras fixtures. */
+async function seedSeller(prisma: PrismaService, fixtures: Phase0Fixtures): Promise<{ email: string }> {
+  const email = `seller.${fixtures.runId}@phase0.test`;
+  await prisma.platformAdmin.create({ data: { email, passwordHash: await new PasswordService().hash(fixtures.orgA.adminA.password) } });
+  return { email };
+}
+
 async function removeFixtures(prisma: PrismaService, fixtures: Phase0Fixtures): Promise<void> {
-  const where = { organizationId: { in: [fixtures.orgA.id, fixtures.orgB.id] } };
-  await removeOperationalData(prisma, [fixtures.orgA.id, fixtures.orgB.id]);
+  // Academias que os testes cadastraram pelo painel admin
+  const created = await prisma.user.findMany({ where: { email: { endsWith: `.${fixtures.runId}@painel.test` } }, select: { organizationId: true } });
+  const orgIds = [fixtures.orgA.id, fixtures.orgB.id, ...created.map((u) => u.organizationId)];
+  const where = { organizationId: { in: orgIds } };
+  await prisma.platformAdmin.deleteMany({ where: { email: `seller.${fixtures.runId}@phase0.test` } });
+  await removeOperationalData(prisma, orgIds);
   await prisma.auditLog.deleteMany({ where });
   await prisma.refreshToken.deleteMany({ where });
   await prisma.userUnitAccess.deleteMany({ where });
@@ -98,7 +109,7 @@ async function removeFixtures(prisma: PrismaService, fixtures: Phase0Fixtures): 
   await prisma.role.deleteMany({ where });
   await prisma.unit.deleteMany({ where });
   await prisma.organizationModule.deleteMany({ where });
-  await prisma.organization.deleteMany({ where: { id: { in: [fixtures.orgA.id, fixtures.orgB.id] } } });
+  await prisma.organization.deleteMany({ where: { id: { in: orgIds } } });
 }
 
 async function removeGeneratedNextReferences(
@@ -150,6 +161,7 @@ async function main(): Promise<void> {
     await prisma.$connect();
     fixtures = await seedPhase0Fixtures(prisma, new PasswordService());
     const ownerA = await seedOwner(prisma, fixtures);
+    const seller = await seedSeller(prisma, fixtures);
     // Biblioteca de exercícios (Fase 2): o banco de teste só recebe o catálogo durante a execução.
     if ((await prisma.exercise.count({ where: { source: 'CATALOG' } })) === 0) {
       seededCatalog = true;
@@ -181,7 +193,7 @@ async function main(): Promise<void> {
           E2E_ADMIN_B_EMAIL: fixtures.orgB.adminB.email,
           E2E_ADMIN_A_PASSWORD: fixtures.orgA.adminA.password,
           E2E_ADMIN_B_PASSWORD: fixtures.orgB.adminB.password,
-          E2E_OWNER_A_EMAIL: ownerA.email },
+          E2E_OWNER_A_EMAIL: ownerA.email, E2E_SELLER_EMAIL: seller.email },
       });
     const exitCode = await new Promise<number>((done) => runner.once('exit', (code) => done(code ?? 1)));
     testPassed = exitCode === 0;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueDatesBetween, standing } from './billing-rules';
+import { datesToIssue, dueDatesBetween, standing } from './billing-rules';
 
 const open = (dueDate: string) => ({ dueDate, paidAt: null });
 
@@ -22,4 +22,13 @@ describe('vencimentos a cobrar', () => {
     expect(dueDatesBetween('2026-01-10', '2026-03-10', 10)).toEqual(['2026-01-10', '2026-02-10', '2026-03-10']);
   });
   it('atravessa o ano', () => expect(dueDatesBetween('2026-12-01', '2027-01-31', 28)).toEqual(['2026-12-28', '2027-01-28']));
+});
+
+describe('mudança do dia de vencimento', () => {
+  it('não cobra de novo o mês que já tem cobrança', () => {
+    expect(datesToIssue({ from: '2026-12-08', until: '2027-01-31', dueDay: 28, issued: ['2026-11-05', '2026-12-05'] })).toEqual(['2027-01-28']);
+  });
+  it('sem nada emitido, segue o calendário normal', () => {
+    expect(datesToIssue({ from: '2026-01-20', until: '2026-03-10', dueDay: 10, issued: [] })).toEqual(['2026-02-10', '2026-03-10']);
+  });
 });

@@ -191,6 +191,9 @@ model Organization {
   supportEmail  String? @map("support_email")
   supportPhone  String? @map("support_phone")
 
+  /// Anotação do vendedor (painel admin). Nunca sai para a academia.
+  platformNotes String? @map("platform_notes")
+
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
@@ -249,18 +252,18 @@ model Organization {
   teamMessages        TeamMessage[]
 
   // Relações — catraca e WhatsApp
-  accessDevices     AccessDevice[]
-  accessIdentities  AccessIdentity[]
-  accessCommands    AccessCommand[]
-  turnstileEvents   TurnstileEvent[]
-  leads             Lead[]
-  waConnection      WaConnection?
-  waConversations   WaConversation[]
-  waMessages        WaMessage[]
-  waQuickReplies    WaQuickReply[]
-  waAutomations     WaAutomation[]
-  waAutomationSends WaAutomationSend[]
-  invites AccountInvite[]
+  accessDevices        AccessDevice[]
+  accessIdentities     AccessIdentity[]
+  accessCommands       AccessCommand[]
+  turnstileEvents      TurnstileEvent[]
+  leads                Lead[]
+  waConnection         WaConnection?
+  waConversations      WaConversation[]
+  waMessages           WaMessage[]
+  waQuickReplies       WaQuickReply[]
+  waAutomations        WaAutomation[]
+  waAutomationSends    WaAutomationSend[]
+  invites              AccountInvite[]
   platformSubscription PlatformSubscription?
   platformInvoices     PlatformInvoice[]
 
@@ -420,32 +423,32 @@ model AccountInvite {
 }
 
 model User {
-  id                String             @id @default(cuid())
-  organizationId    String             @map("organization_id")
-  roleId            String             @map("role_id")
-  accountId         String             @map("account_id")
-  email             String
-  fullName          String             @map("full_name")
-  displayName       String?            @map("display_name")
-  phone             String?
-  avatarUrl         String?            @map("avatar_url")
-  locale            String             @default("pt-BR")
-  status            UserStatus         @default(ACTIVE)
-  allUnitsAccess    Boolean            @default(false) @map("all_units_access")
-  lastLoginAt       DateTime?          @map("last_login_at")
+  id             String             @id @default(cuid())
+  organizationId String             @map("organization_id")
+  roleId         String             @map("role_id")
+  accountId      String             @map("account_id")
+  email          String
+  fullName       String             @map("full_name")
+  displayName    String?            @map("display_name")
+  phone          String?
+  avatarUrl      String?            @map("avatar_url")
+  locale         String             @default("pt-BR")
+  status         UserStatus         @default(ACTIVE)
+  allUnitsAccess Boolean            @default(false) @map("all_units_access")
+  lastLoginAt    DateTime?          @map("last_login_at")
   /// Especialidades de quem dá aula (musculação, CrossFit...); vazio = não dá aula.
-  specialties       ModalityCategory[] @default([])
+  specialties    ModalityCategory[] @default([])
   /// Registro no conselho (CREF), formato 012345-G/SP.
-  crefNumber        String?            @map("cref_number")
+  crefNumber     String?            @map("cref_number")
   /// Até quando a pessoa leu o chat da equipe (badge de não lidas).
-  teamChatReadAt    DateTime?          @map("team_chat_read_at")
+  teamChatReadAt DateTime?          @map("team_chat_read_at")
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
   organization  Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  account       Account        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  account       Account          @relation(fields: [accountId], references: [id], onDelete: Restrict)
   role          Role             @relation(fields: [organizationId, roleId], references: [organizationId, id], onDelete: Restrict)
   unitAccesses  UserUnitAccess[]
   refreshTokens RefreshToken[]
@@ -2373,14 +2376,16 @@ model PlatformSession {
 
 /// Assinatura que a academia paga ao vendedor.
 model PlatformSubscription {
-  id             String   @id @default(cuid())
-  organizationId String   @unique @map("organization_id")
-  priceCents     Int      @map("price_cents")
-  dueDay         Int      @map("due_day")
-  graceDays      Int      @default(7) @map("grace_days")
-  manualBlock    Boolean  @default(false) @map("manual_block")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  id             String    @id @default(cuid())
+  organizationId String    @unique @map("organization_id")
+  priceCents     Int       @map("price_cents")
+  dueDay         Int       @map("due_day")
+  graceDays      Int       @default(7) @map("grace_days")
+  manualBlock    Boolean   @default(false) @map("manual_block")
+  /// Quando o plano muda, a cobrança recomeça daqui, sem criar meses passados. Null = desde o cadastro.
+  billingFrom    DateTime? @map("billing_from") @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 

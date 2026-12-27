@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { LoginResponseSchema } from '@shapeiro/contracts';
-import type { LoginResponse } from '@shapeiro/contracts';
+import type { LoginResponse, ModuleKey } from '@shapeiro/contracts';
 
 export const E2E_API_BASE_URL = (
   process.env.E2E_API_URL ||
@@ -33,6 +33,11 @@ export const PHASE0_E2E_USERS = {
   /** Dono da academia A (permissões padrão de dono), criado pelo executor local para as telas da recepção. */
   ownerA: {
     email: process.env.E2E_OWNER_A_EMAIL || ADMIN_A_EMAIL.replace(/^admin\.a\./, 'owner.a.'),
+    password: ADMIN_A_PASSWORD,
+  },
+  /** Quem administra as academias em /plataforma. */
+  seller: {
+    email: process.env.E2E_SELLER_EMAIL || ADMIN_A_EMAIL.replace(/^admin\.a\./, 'seller.'),
     password: ADMIN_A_PASSWORD,
   },
   adminB: {
@@ -197,4 +202,16 @@ export async function navigateInShell(page: Page, href: string): Promise<void> {
     await tab.click();
   }
   await page.waitForURL(url, { timeout: 15_000 });
+}
+
+/** Troca os módulos de uma academia como o vendedor faz no painel admin. */
+export async function setModulesAsSeller(page: Page, academyId: string, modules: ModuleKey[]): Promise<void> {
+  const headers = { Origin: new URL(page.url()).origin };
+  const login = await page.request.post(`${E2E_API_BASE_URL}/platform/auth/login`, { headers, data: PHASE0_E2E_USERS.seller });
+  expect(login.status()).toBe(200);
+  const { accessToken } = (await login.json()) as { accessToken: string };
+  const saved = await page.request.put(`${E2E_API_BASE_URL}/platform/academies/${academyId}/modules`, {
+    headers: { ...headers, Authorization: `Bearer ${accessToken}` }, data: { modules },
+  });
+  expect(saved.status()).toBe(200);
 }

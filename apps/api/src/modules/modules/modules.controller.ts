@@ -1,12 +1,12 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { PERMISSIONS, UpdateOrganizationModulesInput, UpdateOrganizationModulesSchema } from '@shapeiro/contracts';
-import { CurrentTenant, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { PERMISSIONS } from '@shapeiro/contracts';
+import { CurrentTenant } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
-import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import type { AuthenticatedUser, TenantContext } from '../../common/types/request-context';
+import type { TenantContext } from '../../common/types/request-context';
 import { ModulesService } from './modules.service';
 
+/** Só leitura: quem escolhe os módulos é o vendedor, no painel admin. */
 @ApiTags('modules')
 @ApiBearerAuth()
 @Controller('modules')
@@ -19,14 +19,5 @@ export class ModulesController {
   @ApiOkResponse({ description: 'OrganizationModulesResponse' })
   get(@CurrentTenant() tenant: TenantContext) {
     return this.service.list(tenant.organizationId);
-  }
-
-  @Patch()
-  @RequirePermissions(PERMISSIONS.ORGANIZATION_MANAGE_MODULES)
-  @ApiOperation({ summary: 'Ativa ou desativa módulos; core permanece obrigatório' })
-  @ApiOkResponse({ description: 'OrganizationModulesResponse' })
-  update(@CurrentTenant() tenant: TenantContext, @CurrentUser() user: AuthenticatedUser,
-    @Body(new ZodValidationPipe(UpdateOrganizationModulesSchema)) body: UpdateOrganizationModulesInput) {
-    return this.service.update(tenant.organizationId, user.userId, body);
   }
 }

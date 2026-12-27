@@ -33,7 +33,7 @@ export interface ModuleCatalogItem {
 
 /**
  * Módulos (ADR-024). A base (alunos e planos, mensalidades e caixa, check-in) é sempre ligada.
- * O dono liga e desliga só o que existe de verdade, e desligar vale no menu, na API, no app do aluno e nos avisos.
+ * O vendedor escolhe os opcionais no contrato (painel admin); desligar vale no menu, na API, no app do aluno e nos avisos.
  */
 export const MODULE_CATALOG: readonly ModuleCatalogItem[] = [
   { key: 'core', name: 'Alunos e planos', description: 'Cadastro do aluno já no plano, planos e preços, equipe e regras.', required: true, defaultEnabled: true, hidden: false, phase: '0-1' },
@@ -45,12 +45,17 @@ export const MODULE_CATALOG: readonly ModuleCatalogItem[] = [
   { key: 'assessments', name: 'Avaliação física', description: 'Avaliação passo a passo, manequim e evolução do corpo, para musculação e CrossFit. Desligado, somem a avaliação e os avisos de reavaliação.', required: false, defaultEnabled: true, hidden: false, phase: '3' },
   { key: 'portals', name: 'App do aluno', description: 'O aluno entra pelo celular para ver treino, WOD, evolução e o QR do check-in. Desligado, ninguém entra no app.', required: false, defaultEnabled: true, hidden: false, phase: '6' },
   { key: 'crm', name: 'WhatsApp e contatos', description: 'Conversas do WhatsApp da academia, funil de interessados e avisos automáticos. Desligado, some o WhatsApp para a equipe e nenhum aviso sai.', required: false, defaultEnabled: true, hidden: false, phase: '7' },
-  { key: 'inventory_pos', name: 'Estoque e PDV', description: 'Fora da versão gratuita.', required: false, defaultEnabled: false, hidden: true, phase: '8' },
-  { key: 'analytics', name: 'BI', description: 'Fora da versão gratuita.', required: false, defaultEnabled: false, hidden: true, phase: '8' },
+  { key: 'inventory_pos', name: 'Estoque e PDV', description: 'Ainda não disponível.', required: false, defaultEnabled: false, hidden: true, phase: '8' },
+  { key: 'analytics', name: 'BI', description: 'Ainda não disponível.', required: false, defaultEnabled: false, hidden: true, phase: '8' },
 ] as const;
 
-/** O que o dono liga e desliga na tela de módulos. */
+/** O que o vendedor escolhe para cada academia no contrato. */
 export const OPTIONAL_MODULES = MODULE_CATALOG.filter((m) => !m.required && !m.hidden);
+/** Só o que pode ser contratado ou não: a base é sempre ligada e o reservado não liga. */
+export const OptionalModuleKeySchema = ModuleKeySchema.refine((key) => OPTIONAL_MODULES.some((m) => m.key === key), {
+  message: 'Este módulo não pode ser escolhido.',
+});
+export const DEFAULT_OPTIONAL_MODULES: ModuleKey[] = OPTIONAL_MODULES.filter((m) => m.defaultEnabled).map((m) => m.key);
 export const BASE_MODULES = MODULE_CATALOG.filter((m) => m.required);
 export const isModuleRequired = (key: ModuleKey) => MODULE_CATALOG.some((m) => m.key === key && m.required);
 export const isModuleHidden = (key: ModuleKey) => MODULE_CATALOG.some((m) => m.key === key && m.hidden);
@@ -83,7 +88,7 @@ export const ToggleOrganizationModuleSchema = z
     path: ['enabled'],
   })
   .refine((data) => !(data.enabled === true && MODULE_CATALOG.some((m) => m.key === data.moduleKey && m.hidden)), {
-    message: 'Este módulo não faz parte da versão gratuita.',
+    message: 'Este módulo ainda não está disponível.',
     path: ['enabled'],
   });
 export type ToggleOrganizationModuleInput = z.infer<typeof ToggleOrganizationModuleSchema>;

@@ -1,5 +1,9 @@
-import { redirect } from 'next/navigation';
+import type { Metadata } from 'next';
+import { OverviewView } from '../../components/platform/overview-view';
+import { ptBR } from '../../i18n';
 
-export default function PlatformIndex() {
-  redirect('/plataforma/academias');
+export const metadata: Metadata = { title: `${ptBR.platform.nav.overview} | ${ptBR.brand.name}` };
+
+export default function Page() {
+  return <OverviewView />;
 }

@@ -1,11 +1,6 @@
-import type { Metadata } from 'next';
-import { ModulesView } from '../../../components/modules-view';
-import { ptBR } from '../../../i18n';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: `${ptBR.admin.nav.modules} — ${ptBR.brand.name}`,
-};
-
+/** Os módulos são escolhidos no contrato (painel admin); o endereço antigo volta para os dados da academia. */
 export default function Page() {
-  return <ModulesView />;
+  redirect('/admin/organizacao');
 }

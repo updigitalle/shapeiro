@@ -20,7 +20,6 @@ import {
   UserListResponseSchema,
   UserSchema,
   LoginResponseSchema,
-  OrganizationModulesResponseSchema,
   OrganizationSchema,
   SessionResponseSchema,
   SessionUserSchema,
@@ -38,12 +37,10 @@ import type {
   LoginResponse,
   LogoutRequest,
   Organization,
-  OrganizationModulesResponse,
   RefreshTokenResponse,
   SessionUser,
   Unit,
   UpdateOrganizationInput,
-  UpdateOrganizationModulesInput,
   UpdateUnitInput,
 } from '@shapeiro/contracts';
 import {
@@ -167,18 +164,6 @@ export const unitsApi = {
       body: input,
     });
     return UnitSchema.parse(raw);
-  },
-};
-
-export const modulesApi = {
-  async list(signal?: AbortSignal): Promise<OrganizationModulesResponse> {
-    const raw = await apiRequest<unknown>('/modules', { method: 'GET', signal });
-    return OrganizationModulesResponseSchema.parse(raw);
-  },
-
-  async update(input: UpdateOrganizationModulesInput): Promise<OrganizationModulesResponse> {
-    const raw = await apiRequest<unknown>('/modules', { method: 'PATCH', body: input });
-    return OrganizationModulesResponseSchema.parse(raw);
   },
 };
 

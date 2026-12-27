@@ -2,11 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { ModuleKey as PrismaModuleKey } from '@prisma/client';
 import {
+  DEFAULT_OPTIONAL_MODULES,
   DEFAULT_ROLE_PERMISSIONS,
   MODULE_CATALOG,
   PERMISSION_CATALOG,
   SYSTEM_ROLE_CODES,
   SYSTEM_ROLE_LABELS,
+  type ModuleKey,
   type SystemRoleCode,
 } from '@shapeiro/contracts';
 import { ApiException } from '../../common/exceptions/api.exception';
@@ -21,6 +23,9 @@ export interface NewAcademy {
   name: string;
   ownerName: string;
   ownerEmail: string;
+  /** Opcionais contratados; sem a lista, os padrões do catálogo. */
+  modules?: ModuleKey[];
+  plan?: { priceCents: number; dueDay: number; graceDays: number };
 }
 
 export interface CreatedAcademyIds {
@@ -110,9 +115,12 @@ export class OnboardingService {
         }
       }
 
+      if (input.plan) await tx.platformSubscription.create({ data: { organizationId, ...input.plan } });
+
+      const chosen = input.modules ?? DEFAULT_OPTIONAL_MODULES;
       await tx.organizationModule.createMany({
         data: MODULE_CATALOG.map((module) => {
-          const enabled = module.required || module.defaultEnabled;
+          const enabled = module.required || chosen.includes(module.key);
           return {
             organizationId,
             moduleKey: module.key as PrismaModuleKey,

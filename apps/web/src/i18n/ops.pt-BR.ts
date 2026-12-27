@@ -1206,9 +1206,8 @@ export const opsPtBR = {
   crossfit: {
     title: 'CrossFit',
     moduleOff: {
-      title: 'O módulo CrossFit está desligado',
-      text: 'Nem toda academia tem box, então ele vem desligado. Ligue em Módulos para usar WOD, ranking e cronômetro.',
-      action: 'Ir para Módulos',
+      title: 'O CrossFit não está no seu plano',
+      text: 'Para usar WOD, ranking e cronômetro, fale com quem vendeu o sistema.',
     },
     today: 'Hoje',
     prevWeek: 'Semana anterior',

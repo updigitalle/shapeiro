@@ -21,7 +21,7 @@ export class ModulesService {
     })) });
   }
 
-  async update(organizationId: string, actorUserId: string,
+  async update(organizationId: string, actorUserId: string | null,
     input: UpdateOrganizationModulesInput): Promise<OrganizationModulesResponse> {
     const keys = input.modules.map((item) => item.moduleKey);
     if (new Set(keys).size !== keys.length) {

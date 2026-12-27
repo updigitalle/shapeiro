@@ -6,13 +6,12 @@ import { RouteTabs } from './route-tabs';
 
 const t = ptBR.admin.sectionTabs;
 
-/** Configurações → Academia: dados, regras e módulos numa página só. */
+/** Configurações → Academia: dados e regras numa página só. */
 export function AcademyTabs() {
   return (
     <RouteTabs tabs={[
       { href: '/admin/organizacao', label: t.academyData, permission: PERMISSIONS.ORGANIZATION_READ, testId: 'academy-tab-data' },
       { href: '/admin/regras', label: t.academyRules, permission: PERMISSIONS.ORGANIZATION_READ, testId: 'academy-tab-rules' },
-      { href: '/admin/modulos', label: t.academyModules, permission: PERMISSIONS.ORGANIZATION_READ, testId: 'academy-tab-modules' },
     ]} />
   );
 }

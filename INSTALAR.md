@@ -1,6 +1,6 @@
-# Instalação — Shapeiro
+# Instalação — Shape On
 
-Guia para colocar o Shapeiro no ar numa academia. A instalação usa Docker: um comando sobe o banco, a API, o site e o HTTPS.
+Guia para colocar o Shape On no ar numa academia. A instalação usa Docker: um comando sobe o banco, a API, o site e o HTTPS.
 
 ## 1. O que você precisa
 - Um computador ou servidor ligado o dia todo, com Linux, macOS ou Windows (com WSL 2):
@@ -12,7 +12,7 @@ Guia para colocar o Shapeiro no ar numa academia. A instalação usa Docker: um 
 
 ## 2. Baixar
 ```sh
-git clone https://github.com/matheusmongarde/shapeiro.git
+git clone https://github.com/updigitalle/shapeiro.git
 cd shapeiro
 ```
 Se baixou o `.zip`, descompacte e entre na pasta.
@@ -78,7 +78,7 @@ O script:
 4. apaga os dados atuais e põe os do backup;
 5. liga a API e o site de novo.
 
-Um backup de uma versão mais antiga do Shapeiro funciona: a API aplica as migrações que faltam ao subir. O contrário não: não restaure um backup de uma versão mais nova num Shapeiro mais antigo.
+Um backup de uma versão mais antiga do Shape On funciona: a API aplica as migrações que faltam ao subir. O contrário não: não restaure um backup de uma versão mais nova num Shapeiro mais antigo.
 
 **Teste a restauração de vez em quando**, de preferência num computador separado. Backup que nunca foi restaurado não é garantia.
 
@@ -100,7 +100,7 @@ As migrações rodam sozinhas. Veja antes o que mudou em **Atualizações**, no 
 
 ## 8.1 Catraca
 1. Dê um IP fixo para a catraca e para o computador da recepção no roteador.
-2. No Shapeiro, com o dono: **Check-in → Catracas → Nova catraca**. Baixe a ponte e copie o código.
+2. No Shape On, com o dono: **Check-in → Catracas → Nova catraca**. Baixe a ponte e copie o código.
 3. No computador da recepção, descompacte, abra `iniciar-catraca` (precisa do Node.js LTS), cole o código e informe o IP da catraca.
 4. Clique em **Abrir uma vez para testar** e coloque a ponte para abrir junto com o computador.
 

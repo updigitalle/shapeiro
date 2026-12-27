@@ -68,6 +68,7 @@ const ROUTES: Record<string, Probe> = {
   'POST /platform/academies/:id/block': { skip: 'painel do vendedor, não aceita sessão de academia (platform.e2e)' },
   'POST /platform/academies/:id/invite': { skip: 'painel do vendedor, não aceita sessão de academia (platform.e2e)' },
   'POST /platform/academies/:id/unblock': { skip: 'painel do vendedor, não aceita sessão de academia (platform.e2e)' },
+  'PATCH /platform/plans/:id': { skip: 'painel do vendedor, não aceita sessão de academia (platform-plans.e2e)' },
   'POST /platform/invoices/:id/pay': { skip: 'painel do vendedor, não aceita sessão de academia (platform.e2e)' },
   'POST /platform/invoices/:id/unpay': { skip: 'painel do vendedor, não aceita sessão de academia (platform.e2e)' },
   'POST /subscriptions/:id/cancel': { model: 'subscription' },

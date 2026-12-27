@@ -1,12 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { MODULE_CATALOG, type PlatformOverview } from '@shapeiro/contracts';
-import { BarbellBar, CardHeading, EmptyState, PlateBars, PlusIcon, STAT_NUMBER, StatTile, SurfaceCard } from '@shapeiro/ui';
+import { BarbellBar, CardHeading, ConfirmDialog, EmptyState, PlateBars, PlusIcon, STAT_NUMBER, StatTile, SurfaceCard } from '@shapeiro/ui';
 import { ptBR } from '../../i18n';
 import { platformApi } from '../../lib/api-platform';
 import { fillTemplate } from '../../lib/i18n-format';
-import { ButtonLink, day, ErrorNote, money, moneyShort, PageSkeleton, PlatformPage, usePlatformData } from './platform-parts';
+import { LimitActions } from './limit-actions';
+import { ButtonLink, day, ErrorNote, messageOf, money, moneyShort, PageSkeleton, PlatformPage, usePlatformData } from './platform-parts';
 
 const copy = ptBR.platform;
 const t = copy.overview;
@@ -28,12 +30,12 @@ export function OverviewView() {
       {!data && !error && <PageSkeleton />}
       {data && (data.academies.total === 0
         ? <SurfaceCard><EmptyState title={t.emptyTitle} description={t.emptyText} /></SurfaceCard>
-        : <Overview data={data} />)}
+        : <Overview data={data} onChanged={reload} />)}
     </PlatformPage>
   );
 }
 
-function Overview({ data }: { data: PlatformOverview }) {
+function Overview({ data, onChanged }: { data: PlatformOverview; onChanged: () => Promise<void> }) {
   const current = data.months[data.months.length - 1]!;
   const { academies: a } = data;
   const late = data.overdueInvoices > 0;
@@ -45,12 +47,12 @@ function Overview({ data }: { data: PlatformOverview }) {
           hint={fillTemplate(t.receivedHint, { value: moneyShort(data.receivedLastMonthCents) })} testId="kpi-received" />
         <StatTile tint={late ? 'rose' : 'plain'} art="stopwatch" label={t.overdue} value={moneyShort(data.overdueCents)}
           hint={late ? fillTemplate(t.overdueHint, { count: data.overdueInvoices }) : t.overdueNone} testId="kpi-overdue" />
-        <StatTile tint="plain" art="cableTower" label={t.academies} value={a.active} hint={fillTemplate(t.academiesHint, { total: a.total })} testId="kpi-academies" />
+        <StatTile tint="plain" art="cableTower" label={t.academies} value={a.active} hint={fillTemplate(a.trial ? t.academiesTrial : t.academiesHint, { total: a.total, trial: a.trial })} testId="kpi-academies" />
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <SurfaceCard className="min-w-0"><Received data={data} /></SurfaceCard>
-        <SurfaceCard className="min-w-0"><Attention data={data} /></SurfaceCard>
+        <SurfaceCard className="min-w-0"><Attention data={data} onChanged={onChanged} /></SurfaceCard>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -122,22 +124,37 @@ function Received({ data }: { data: PlatformOverview }) {
   );
 }
 
-function reasonText({ reason, days }: PlatformOverview['attention'][number]): string {
+function reasonText({ reason, days, members }: PlatformOverview['attention'][number]): string {
+  if (members) return fillTemplate(t.reasons.OVER_LIMIT, members);
+  if (reason === 'TRIAL_ENDING' && days === 0) return t.reasons.TRIAL_TODAY;
   if (reason === 'PENDING' && days === 0) return t.reasons.PENDING_TODAY;
   if (reason === 'BLOCKED' && days) return `${t.reasons.BLOCKED}, ${fillTemplate(t.reasons.OVERDUE, { days })}`;
   return fillTemplate(t.reasons[reason], { days: days ?? 0 });
 }
 
-function Attention({ data }: { data: PlatformOverview }) {
+function Attention({ data, onChanged }: { data: PlatformOverview; onChanged: () => Promise<void> }) {
+  const [blocking, setBlocking] = useState<{ academyId: string; name: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function block(id: string) {
+    setBlocking(null);
+    setError(null);
+    try {
+      await platformApi.setBlocked(id, true);
+      await onChanged();
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  }
   return (
     <>
       <CardHeading title={t.attention} />
+      {error && <ErrorNote message={error} />}
       {data.attention.length === 0 && <p className="mt-3 text-[14px] text-[var(--shapeiro-ink-muted)]">{t.attentionNone}</p>}
       <ul className="shapeiro-scroll mt-2 flex max-h-[326px] flex-col divide-y divide-[var(--shapeiro-border)] overflow-y-auto" data-testid="attention">
         {data.attention.map((item) => {
-          const grave = item.reason === 'BLOCKED' || item.reason === 'OVERDUE';
+          const grave = item.reason === 'BLOCKED' || item.reason === 'OVERDUE' || item.reason === 'OVER_LIMIT';
           return (
-            <li key={item.academyId}>
+            <li key={`${item.academyId}|${item.reason}`}>
               <Link href={`/plataforma/academias/${item.academyId}`} className="group flex min-h-[56px] items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0">
                   <span className="block truncate text-[14px] font-semibold group-hover:underline group-hover:underline-offset-4">{item.name}</span>
@@ -145,10 +162,18 @@ function Attention({ data }: { data: PlatformOverview }) {
                 </span>
                 {item.amountCents !== null && <span className="shrink-0 text-[14px] font-medium tabular-nums">{money(item.amountCents)}</span>}
               </Link>
+              {item.members && (
+                <div className="pb-3">
+                  <LimitActions academy={item.name} members={item.members} contact={item.contact} planHref={`/plataforma/academias/${item.academyId}#contrato`}
+                    onBlock={() => setBlocking(item)} />
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
+      <ConfirmDialog open={blocking !== null} title={fillTemplate(t.blockTitle, { name: blocking?.name ?? '' })} tone="danger" description={copy.detail.blockWarning}
+        confirmLabel={copy.detail.block} onCancel={() => setBlocking(null)} onConfirm={() => void block(blocking!.academyId)} />
     </>
   );
 }

@@ -1,18 +1,18 @@
 'use client';
 
-import { BASE_MODULES, OPTIONAL_MODULES, type ModuleKey } from '@shapeiro/contracts';
+import { BASE_MODULES, OPTIONAL_MODULES, WHATSAPP_MODULE, type ModuleKey } from '@shapeiro/contracts';
 import { LockIcon, Switch } from '@shapeiro/ui';
 import { ptBR } from '../../i18n';
 import { fillTemplate } from '../../lib/i18n-format';
 
 const copy = ptBR.platform.form;
 
-/** Os módulos opcionais do contrato, com a base sempre inclusa indicada no fim. */
+/** Os módulos que dá para ligar e desligar, com a base sempre inclusa no fim. O WhatsApp fica no contrato, porque tem preço. */
 export function ModulePicker({ value, onChange, disabled }: { value: ModuleKey[]; onChange: (keys: ModuleKey[]) => void; disabled?: boolean }) {
   return (
     <div className="flex flex-col gap-3" data-testid="module-picker">
       <ul className="flex flex-col divide-y divide-[var(--shapeiro-border)]">
-        {OPTIONAL_MODULES.map((m) => {
+        {OPTIONAL_MODULES.filter((m) => m.key !== WHATSAPP_MODULE).map((m) => {
           const on = value.includes(m.key);
           return (
             <li key={m.key} className="flex items-start justify-between gap-4 py-3.5 first:pt-1">

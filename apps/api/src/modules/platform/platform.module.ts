@@ -12,10 +12,11 @@ import { PlatformController } from './platform.controller';
 import { PlatformGuard } from './platform.guard';
 import { PlatformOverviewService } from './platform-overview.service';
 import { PlatformService } from './platform.service';
+import { PlansService } from './plans.service';
 
 @Module({
   imports: [BillingModule, AuthModule, InvitesModule, ModulesModule, OnboardingModule],
   controllers: [PlatformAuthController, PlatformController],
-  providers: [AcademiesReader, PlatformService, PlatformOverviewService, PlatformAuthService, PlatformGuard, PasswordService],
+  providers: [AcademiesReader, PlansService, PlatformService, PlatformOverviewService, PlatformAuthService, PlatformGuard, PasswordService],
 })
 export class PlatformModule {}

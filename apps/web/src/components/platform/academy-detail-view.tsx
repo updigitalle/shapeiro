@@ -1,15 +1,18 @@
 'use client';
 
 import { useCallback, useState, type FormEvent } from 'react';
-import { MODULE_CATALOG, type AcademyDetail, type InviteLink, type ModuleKey } from '@shapeiro/contracts';
+import { MODULE_CATALOG, WHATSAPP_MODULE, type AcademyDetail, type InviteLink, type ModuleKey, type PlatformPlan } from '@shapeiro/contracts';
 import { Button, CardHeading, ConfirmDialog, Input, StatTile, SurfaceCard } from '@shapeiro/ui';
 import { ptBR } from '../../i18n';
 import { platformApi } from '../../lib/api-platform';
 import { fillTemplate } from '../../lib/i18n-format';
 import { InviteLinkCard } from '../admin/invite-link-card';
+import { ContractFields, ContractSummary } from './contract-fields';
+import { changesOf, contractOf, readContract, type ContractErrors } from './contract-terms';
 import { InvoiceStatus } from './invoice-status';
+import { LimitActions } from './limit-actions';
 import { ModulePicker } from './module-picker';
-import { ago, dayOf, ErrorNote, messageOf, PageSkeleton, PlatformPage, SituationPill, toCents, usePlatformData } from './platform-parts';
+import { ago, dayOf, ErrorNote, messageOf, PageSkeleton, PlatformPage, SituationPill, usePlatformData } from './platform-parts';
 
 const copy = ptBR.platform;
 const t = copy.detail;
@@ -18,10 +21,13 @@ const nameOf = (key: ModuleKey) => MODULE_CATALOG.find((m) => m.key === key)?.na
 export function AcademyDetailView({ id }: { id: string }) {
   const loader = useCallback(() => platformApi.detail(id), [id]);
   const { data, setData, error, reload } = usePlatformData(loader);
+  const { data: plans } = usePlatformData(platformApi.plans);
   const [link, setLink] = useState<InviteLink | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const academy = data?.academy;
+  const over = academy?.memberLimit && academy.activeMembers > academy.memberLimit && academy.situation !== 'BLOCKED'
+    ? { active: academy.activeMembers, limit: academy.memberLimit } : null;
 
   async function run(action: () => Promise<unknown>) {
     setNotice(null);
@@ -60,8 +66,15 @@ export function AcademyDetailView({ id }: { id: string }) {
 
       {data && academy && (
         <>
+          {over && (
+            <SurfaceCard className="flex flex-col gap-3" data-testid="over-limit">
+              <CardHeading title={copy.limit.title} />
+              <p className="text-[14px] text-[var(--shapeiro-ink-soft)]">{fillTemplate(copy.limit.text, over)}</p>
+              <LimitActions academy={academy.name} members={over} contact={academy.owner} planHref="#contrato" onBlock={() => setConfirming(true)} />
+            </SurfaceCard>
+          )}
           <section className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
-            <StatTile tint="dark" art="dumbbell" label={t.activeMembers} value={data.usage.activeMembers} hint={fillTemplate(t.activeMembersHint, { total: data.usage.members })} />
+            <StatTile tint="dark" art="dumbbell" label={t.activeMembers} value={data.usage.activeMembers} hint={academy.memberLimit ? fillTemplate(t.activeMembersLimit, { limit: academy.memberLimit }) : fillTemplate(t.activeMembersHint, { total: data.usage.members })} />
             <StatTile art="stopwatch" label={t.checkIns} value={data.usage.checkIns30d} />
             <StatTile art="rings" label={t.app} value={data.usage.appMembers} />
             <StatTile art="kettlebell" label={t.staff} value={data.usage.staff} hint={fillTemplate(t.lastAccess, { date: ago(academy.lastAccessAt) })} />
@@ -69,7 +82,9 @@ export function AcademyDetailView({ id }: { id: string }) {
 
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-4">
-              <SurfaceCard><PlanForm key={`${academy.name}|${academy.priceCents}|${academy.dueDay}|${academy.graceDays}`} data={data} onSaved={setData} /></SurfaceCard>
+              <SurfaceCard id="contrato" className="scroll-mt-32 lg:scroll-mt-6">
+                {plans ? <PlanForm key={JSON.stringify([academy.name, contractOf(academy), academy.trialUntil, academy.contract])} data={data} plans={plans} onSaved={setData} /> : <PageSkeleton />}
+              </SurfaceCard>
               <SurfaceCard>
                 <CardHeading title={t.invoices} />
                 {data.invoices.length === 0 && <p className="mt-3 text-[14px] text-[var(--shapeiro-ink-muted)]">{t.noInvoices}</p>}
@@ -88,7 +103,7 @@ export function AcademyDetailView({ id }: { id: string }) {
                   {data.history.map((h) => (
                     <li key={h.id} className="flex items-start justify-between gap-4 py-2.5 text-[14px]">
                       <span className="min-w-0"><span className="block font-medium">{t.actions[h.action] ?? h.action}</span>
-                        {h.detail && <span className="block text-[13px] text-[var(--shapeiro-ink-muted)]">{h.detail}</span>}</span>
+                        {h.detail && <span className="block first-letter:uppercase text-[13px] text-[var(--shapeiro-ink-muted)]">{h.detail}</span>}</span>
                       <time dateTime={h.createdAt} className="shrink-0 text-[13px] tabular-nums text-[var(--shapeiro-ink-muted)]">{dayOf(h.createdAt)}</time>
                     </li>
                   ))}
@@ -125,48 +140,50 @@ function useSave(onSaved: SectionProps['onSaved']) {
   return { busy, error, save };
 }
 
-function PlanForm({ data: { academy }, onSaved }: SectionProps) {
-  const f = copy.form;
-  const initial = { name: academy.name, price: academy.priceCents === null ? '' : (academy.priceCents / 100).toFixed(2).replace('.', ','),
-    dueDay: String(academy.dueDay ?? 10), graceDays: String(academy.graceDays ?? 7) };
-  const [form, setForm] = useState(initial);
-  const [priceError, setPriceError] = useState<string>();
+function PlanForm({ data: { academy }, plans, onSaved }: SectionProps & { plans: PlatformPlan[] }) {
+  const [initial] = useState(() => contractOf(academy));
+  const [contract, setContract] = useState(initial);
+  const [name, setName] = useState(academy.name);
+  const [errors, setErrors] = useState<ContractErrors>({});
+  const [confirming, setConfirming] = useState(false);
   const { busy, error, save } = useSave(onSaved);
-  const field = (key: keyof typeof initial) => ({
-    name: key, value: form[key], onChange: (e: { target: { value: string } }) => setForm((v) => ({ ...v, [key]: e.target.value })) });
-  const planChanged = form.price !== initial.price || form.dueDay !== initial.dueDay || form.graceDays !== initial.graceDays;
-  const changed = planChanged || form.name !== initial.name;
+  const touched = JSON.stringify(contract) !== JSON.stringify(initial);
 
+  function send() {
+    setConfirming(false);
+    const changes = touched ? changesOf(readContract(initial, plans).input, readContract(contract, plans).input) : {};
+    void save(() => platformApi.update(academy.id, { name, ...changes }));
+  }
   function submit(event: FormEvent) {
     event.preventDefault();
-    const priceCents = toCents(form.price);
-    setPriceError(planChanged && priceCents === null ? f.invalidPrice : undefined);
-    if (planChanged && priceCents === null) return;
-    void save(() => platformApi.update(academy.id, { name: form.name,
-      ...(planChanged ? { priceCents: priceCents!, dueDay: Number(form.dueDay), graceDays: Number(form.graceDays) } : {}) }));
+    const found = touched ? readContract(contract, plans).errors : {};
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    if (initial.whatsapp && !contract.whatsapp) setConfirming(true);
+    else send();
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4" data-testid="plan-form">
-      <CardHeading title={t.planTitle} hint={academy.priceCents === null ? t.noPlanHint : t.planHint} />
-      <Input label={f.name} required minLength={2} maxLength={120} {...field('name')} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Input label={f.price} inputMode="decimal" {...field('price')} error={priceError} />
-        <Input label={f.dueDay} type="number" min={1} max={28} required hint={f.dueDayHint} {...field('dueDay')} />
-      </div>
-      <Input label={f.graceDays} type="number" min={0} max={60} required {...field('graceDays')} />
+    <form onSubmit={submit} className="flex flex-col gap-5" data-testid="plan-form">
+      <CardHeading title={t.planTitle} hint={academy.plan ? t.planHint : t.noPlanHint} />
+      <Input label={copy.form.name} name="name" required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+      <ContractFields form={contract} onChange={(change) => setContract((c) => ({ ...c, ...change }))} errors={errors} plans={plans} academy={academy} />
+      <ContractSummary form={contract} plans={plans} academy={academy} />
       {error && <ErrorNote message={error} />}
-      <div><Button type="submit" variant="primary" loading={busy} disabled={!changed} data-testid="save-plan">{f.save}</Button></div>
+      <div><Button type="submit" variant="primary" loading={busy} disabled={!touched && name === academy.name} data-testid="save-plan">{copy.form.save}</Button></div>
+      <ConfirmDialog open={confirming} tone="danger" title={copy.contract.whatsappOffTitle} description={t.disableText} confirmLabel={copy.form.save}
+        onCancel={() => setConfirming(false)} onConfirm={send} />
     </form>
   );
 }
 
 function Modules({ data: { academy }, onSaved }: SectionProps) {
-  const [value, setValue] = useState<ModuleKey[]>(academy.modules);
+  const [current] = useState<ModuleKey[]>(() => academy.modules.filter((k) => k !== WHATSAPP_MODULE));
+  const [value, setValue] = useState<ModuleKey[]>(current);
   const [confirming, setConfirming] = useState(false);
   const { busy, error, save } = useSave(onSaved);
-  const removed = academy.modules.filter((k) => !value.includes(k));
-  const changed = removed.length > 0 || value.some((k) => !academy.modules.includes(k));
+  const removed = current.filter((k) => !value.includes(k));
+  const changed = removed.length > 0 || value.some((k) => !current.includes(k));
   const send = () => { setConfirming(false); void save(() => platformApi.setModules(academy.id, value)); };
   return (
     <div className="flex flex-col gap-4">

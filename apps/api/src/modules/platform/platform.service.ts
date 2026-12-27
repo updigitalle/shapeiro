@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
-  OPTIONAL_MODULES, type AcademyDetail, type CreateAcademyInput, type CreatedAcademy, type InviteLink, type ModuleKey,
+  OPTIONAL_MODULES, WHATSAPP_MODULE, type AcademyDetail, type CreateAcademyInput, type CreatedAcademy, type InviteLink, type ModuleKey,
   type PlatformAcademy, type PlatformInvoiceRow, type UpdateAcademyInput,
 } from '@shapeiro/contracts';
 import { ApiException } from '../../common/exceptions/api.exception';
@@ -12,6 +12,8 @@ import { OnboardingService } from '../onboarding/onboarding.service';
 import { businessDateOf } from '../../common/utils/business-time';
 import { AcademiesReader, CHECK_IN, DAY_MS, historyDetail, invoiceView } from './academies.reader';
 import { BillingService } from './billing.service';
+import { columnsOf, discountOf, resolveContract, type ContractInput, type ContractTerms } from './contract-rules';
+import { PlansService } from './plans.service';
 
 const academyInclude = {
   platformSubscription: true,
@@ -21,6 +23,11 @@ const academyInclude = {
   },
 };
 
+/** Fuso em que toda academia nasce (o mesmo do cadastro). */
+const NEW_ACADEMY_ZONE = 'America/Sao_Paulo';
+/** O que entra no histórico quando muda. */
+const LOGGED_TERMS = ['priceCents', 'memberLimit', 'contractMonths', 'trialUntil', 'dueDay', 'graceDays'] as const satisfies readonly (keyof ContractTerms)[];
+
 const notFound = (what: string) => new ApiException(HttpStatus.NOT_FOUND, 'NOT_FOUND', what);
 
 @Injectable()
@@ -28,15 +35,20 @@ export class PlatformService {
   constructor(private readonly prisma: PrismaService, private readonly onboarding: OnboardingService,
     private readonly invites: InvitesService, private readonly audit: AuditService,
     private readonly billing: BillingService,
-    private readonly modules: ModulesService, private readonly academies: AcademiesReader) {}
+    private readonly modules: ModulesService, private readonly academies: AcademiesReader,
+    private readonly plans: PlansService) {}
 
   async list(): Promise<{ items: PlatformAcademy[] }> {
     return { items: await this.academies.all() };
   }
 
   async create(input: CreateAcademyInput): Promise<CreatedAcademy> {
-    const { priceCents, dueDay, graceDays, ...academy } = input;
-    const { organizationId, accountId } = await this.onboarding.createAcademy({ ...academy, plan: { priceCents, dueDay, graceDays } });
+    const { name, ownerName, ownerEmail, ...terms } = input;
+    const plan = terms.planId ? await this.plans.find(terms.planId) : null;
+    const contract = resolveContract({ current: null, plan, whatsappOn: false, today: businessDateOf(new Date(), NEW_ACADEMY_ZONE), input: terms });
+    // Tudo liberado para todas; só o WhatsApp depende do contrato.
+    const modules = OPTIONAL_MODULES.map((m) => m.key).filter((key) => key !== WHATSAPP_MODULE || terms.whatsapp);
+    const { organizationId, accountId } = await this.onboarding.createAcademy({ name, ownerName, ownerEmail, modules, contract: columnsOf(contract) });
     const invite = await this.invites.create(accountId, organizationId);
     await this.billing.runFor(organizationId);
     return { academy: await this.academies.one(organizationId), invite };
@@ -70,14 +82,8 @@ export class PlatformService {
   /** Nome, contrato e anotação. O nome novo aparece para a equipe e para os alunos. */
   async update(organizationId: string, input: UpdateAcademyInput): Promise<AcademyDetail> {
     const current = await this.find(organizationId);
-    const { name, notes, ...plan } = input;
-    const changes = Object.entries(plan).filter(([key, value]) => value !== undefined
-      && value !== current.platformSubscription?.[key as keyof typeof plan]);
-    if (changes.length) {
-      await this.billing.changePlan(organizationId, plan);
-      await this.audit.record({ organizationId, actorUserId: null, action: 'platform.plan_changed',
-        resourceType: 'organization', resourceId: organizationId, metadata: Object.fromEntries(changes) });
-    }
+    const { name, notes, ...terms } = input;
+    if (Object.values(terms).some((value) => value !== undefined)) await this.changeContract(organizationId, terms);
     const renamed = name !== undefined && name !== current.name;
     if (renamed || notes !== undefined) {
       await this.prisma.$transaction([
@@ -93,9 +99,34 @@ export class PlatformService {
     return this.detail(organizationId);
   }
 
+  private async changeContract(organizationId: string, input: ContractInput): Promise<void> {
+    const { modules } = await this.academies.one(organizationId);
+    const whatsappOn = modules.includes(WHATSAPP_MODULE);
+    const chosen = input.planId ? await this.plans.find(input.planId) : null;
+    const saved = await this.prisma.platformSubscription.findUnique({ where: { organizationId }, select: { plan: true } });
+    const plan = chosen ?? saved?.plan ?? null;
+    const { before, after } = await this.billing.changeContract(organizationId, (current, today) =>
+      resolveContract({ current, plan, whatsappOn, today, input }));
+    const whatsapp = input.whatsapp ?? whatsappOn;
+    if (whatsapp !== whatsappOn) {
+      await this.modules.update(organizationId, null, { modules: [{ moduleKey: WHATSAPP_MODULE, enabled: whatsapp }] });
+    }
+    const metadata = {
+      ...(after.planId !== before?.planId && plan ? { plan: plan.name } : {}),
+      ...(whatsapp !== whatsappOn ? { whatsapp } : {}),
+      ...(before?.discountType !== after.discountType || before.discountValue !== after.discountValue ? { discount: discountOf(after) } : {}),
+      ...Object.fromEntries(LOGGED_TERMS.filter((key) => (before?.[key] ?? null) !== after[key]).map((key) => [key, after[key]])),
+    };
+    if (Object.keys(metadata).length) {
+      await this.audit.record({ organizationId, actorUserId: null, action: 'platform.plan_changed',
+        resourceType: 'organization', resourceId: organizationId, metadata });
+    }
+  }
+
+  /** Ajuste fino dos módulos, sem efeito no preço. O WhatsApp fica como está no contrato. */
   async setModules(organizationId: string, keys: ModuleKey[]): Promise<AcademyDetail> {
     const current = await this.academies.one(organizationId);
-    const modules = OPTIONAL_MODULES.map((m) => ({ moduleKey: m.key, enabled: keys.includes(m.key) }))
+    const modules = OPTIONAL_MODULES.filter((m) => m.key !== WHATSAPP_MODULE).map((m) => ({ moduleKey: m.key, enabled: keys.includes(m.key) }))
       .filter((m) => m.enabled !== current.modules.includes(m.moduleKey));
     if (modules.length) await this.modules.update(organizationId, null, { modules });
     return this.detail(organizationId);

@@ -2374,21 +2374,55 @@ model PlatformSession {
   @@map("platform_sessions")
 }
 
+/// Plano do vendedor, por quantidade de alunos ativos. Preço nulo: sob medida, digitado em cada contrato.
+model PlatformPlan {
+  id         String   @id
+  name       String
+  maxMembers Int?     @map("max_members")
+  priceCents Int?     @map("price_cents")
+  position   Int
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  subscriptions PlatformSubscription[]
+
+  @@map("platform_plans")
+}
+
+enum PlatformDiscountType {
+  PERCENT
+  AMOUNT
+}
+
 /// Assinatura que a academia paga ao vendedor.
 model PlatformSubscription {
   id             String    @id @default(cuid())
   organizationId String    @unique @map("organization_id")
+  /// Total por mês, já com o WhatsApp e o desconto.
   priceCents     Int       @map("price_cents")
   dueDay         Int       @map("due_day")
   graceDays      Int       @default(7) @map("grace_days")
   manualBlock    Boolean   @default(false) @map("manual_block")
   /// Quando o plano muda, a cobrança recomeça daqui, sem criar meses passados. Null = desde o cadastro.
   billingFrom    DateTime? @map("billing_from") @db.Date
+  planId         String?   @map("plan_id")
+  /// Preço do plano copiado no dia do contrato. Null: contrato anterior aos planos, vale price_cents.
+  basePriceCents Int?      @map("base_price_cents")
+  memberLimit    Int?      @map("member_limit")
+  whatsappCents  Int       @default(0) @map("whatsapp_cents")
+  discountType   PlatformDiscountType? @map("discount_type")
+  discountValue  Int?      @map("discount_value")
+  contractMonths Int?      @map("contract_months")
+  contractStart  DateTime? @map("contract_start") @db.Date
+  /// Último dia do teste: até ele nada é cobrado nem bloqueado por atraso.
+  trialUntil     DateTime? @map("trial_until") @db.Date
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  plan         PlatformPlan? @relation(fields: [planId], references: [id], onDelete: Restrict)
 
+  @@index([planId])
   @@map("platform_subscriptions")
 }
 

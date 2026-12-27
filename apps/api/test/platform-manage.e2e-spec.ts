@@ -22,15 +22,17 @@ describe('Painel do vendedor: contrato, módulos e números', () => {
   const setAge = (id: string, days: number) => ctx.prisma.platformSubscription.update({
     where: { organizationId: id }, data: { createdAt: new Date(Date.now() - days * 86_400_000) } });
 
-  it('contrato só com os módulos escolhidos; a academia não muda e o vendedor muda depois', async () => {
+  it('a contratação libera os módulos; o vendedor ajusta depois e a academia não muda', async () => {
     const email = `modulos.${ctx.fixtures.runId}@vendedor.test`;
     const base = { name: 'Academia Módulos', ownerName: 'Dona Módulos', ownerEmail: email, priceCents: 9900, dueDay: 5 };
-    await post('/platform/academies', { ...base, modules: ['finance'] }).set(seller).expect(400);
-    await post('/platform/academies', { ...base, modules: ['inventory_pos'] }).set(seller).expect(400);
-    const created = await post('/platform/academies', { ...base, modules: ['schedule', 'crossfit'] }).set(seller).expect(201);
+    // Módulo não se escolhe mais no cadastro
+    await post('/platform/academies', { ...base, modules: ['schedule'] }).set(seller).expect(400);
+    const created = await post('/platform/academies', base).set(seller).expect(201);
     const id = created.body.academy.id as string;
     orgIds.push(id);
-    expect(created.body.academy.modules.sort()).toEqual(['crossfit', 'schedule']);
+    expect(created.body.academy.modules.sort()).toEqual(['assessments', 'crossfit', 'portals', 'schedule', 'workouts']);
+    for (const modules of [['finance'], ['inventory_pos'], ['crm']]) await put(`/platform/academies/${id}/modules`, { modules }).expect(400);
+    await put(`/platform/academies/${id}/modules`, { modules: ['schedule', 'crossfit'] }).expect(200);
 
     await post(`/invites/${tokenOf(created.body.invite)}/accept`, { password: PASSWORD }).expect(204);
     const login = await post('/auth/login', { email, password: PASSWORD }).expect(200);

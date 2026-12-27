@@ -49,7 +49,7 @@ export const MODULE_CATALOG: readonly ModuleCatalogItem[] = [
   { key: 'analytics', name: 'BI', description: 'Ainda não disponível.', required: false, defaultEnabled: false, hidden: true, phase: '8' },
 ] as const;
 
-/** O que o vendedor escolhe para cada academia no contrato. */
+/** O que o vendedor pode ligar e desligar em cada academia. */
 export const OPTIONAL_MODULES = MODULE_CATALOG.filter((m) => !m.required && !m.hidden);
 /** Só o que pode ser contratado ou não: a base é sempre ligada e o reservado não liga. */
 export const OptionalModuleKeySchema = ModuleKeySchema.refine((key) => OPTIONAL_MODULES.some((m) => m.key === key), {

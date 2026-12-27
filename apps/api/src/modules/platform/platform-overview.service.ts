@@ -9,7 +9,15 @@ const MONTHS = 12;
 /** Dias sem ninguém da equipe entrar até a academia virar um aviso. */
 const IDLE_DAYS = 7;
 const UPCOMING_DAYS = 10;
-const SEVERITY: PlatformOverview['attention'][number]['reason'][] = ['BLOCKED', 'OVERDUE', 'PENDING', 'IDLE', 'NO_PLAN'];
+/** Quantos dias antes do fim do teste e do contrato o aviso aparece. */
+const TRIAL_NOTICE_DAYS = 7;
+const CONTRACT_NOTICE_DAYS = 30;
+/** Contrato de um mês estaria sempre no aviso com 30 dias. */
+const MONTHLY_NOTICE_DAYS = 7;
+type Attention = PlatformOverview['attention'][number];
+const SEVERITY: Attention['reason'][] = ['BLOCKED', 'OVERDUE', 'OVER_LIMIT', 'TRIAL_ENDING', 'PENDING', 'CONTRACT_ENDING', 'IDLE', 'NO_PLAN'];
+/** Nestes o mais urgente é o que falta menos dias; nos outros, o que passou mais. */
+const COUNTDOWN: Attention['reason'][] = ['TRIAL_ENDING', 'CONTRACT_ENDING'];
 
 /** Números do negócio do vendedor: quanto entra, quem atrasa e quem está usando. */
 @Injectable()
@@ -47,8 +55,8 @@ export class PlatformOverviewService {
 
     return {
       today,
-      academies: { total: academies.length, active: count('ACTIVE'), overdue: count('OVERDUE'), blocked: count('BLOCKED'), pending: count('PENDING') },
-      recurringCents: sum(academies.filter((a) => a.situation !== 'BLOCKED').map((a) => a.priceCents ?? 0)),
+      academies: { total: academies.length, active: count('ACTIVE'), overdue: count('OVERDUE'), blocked: count('BLOCKED'), pending: count('PENDING'), trial: count('TRIAL') },
+      recurringCents: sum(academies.filter((a) => a.situation !== 'BLOCKED' && !a.trialUntil).map((a) => a.priceCents ?? 0)),
       receivedMonthCents: received.get(months[MONTHS - 1]!) ?? 0,
       receivedLastMonthCents: received.get(months[MONTHS - 2]!) ?? 0,
       overdueCents: sum(late.map((i) => i.amountCents)),
@@ -59,21 +67,37 @@ export class PlatformOverviewService {
         newAcademies: born.filter((b) => b === month).length, academies: born.filter((b) => b <= month).length })),
       modules: OPTIONAL_MODULES.map((m) => ({ key: m.key, academies: academies.filter((a) => a.modules.includes(m.key)).length })),
       attention: academies.flatMap((a) => this.attention(a, today, late.find((i) => i.academyId === a.id)?.dueDate))
-        .sort((x, y) => SEVERITY.indexOf(x.reason) - SEVERITY.indexOf(y.reason) || (y.days ?? 0) - (x.days ?? 0)),
+        .sort((x, y) => SEVERITY.indexOf(x.reason) - SEVERITY.indexOf(y.reason) || ((y.days ?? 0) - (x.days ?? 0)) * (COUNTDOWN.includes(x.reason) ? -1 : 1)),
       upcoming: rows.filter((i) => i.state === 'OPEN' && i.dueDate <= addDays(today, UPCOMING_DAYS)),
       ranking: academies.map((a) => ({ academyId: a.id, name: a.name, activeMembers: a.activeMembers, checkIns30d: checkIns.get(a.id) ?? 0 }))
         .sort((x, y) => y.activeMembers - x.activeMembers || y.checkIns30d - x.checkIns30d || x.name.localeCompare(y.name)).slice(0, 5),
     };
   }
 
-  /** O aviso mais grave de cada academia, ou nada. */
-  private attention(a: PlatformAcademy, today: string, oldest: string | undefined): PlatformOverview['attention'] {
-    const base = { academyId: a.id, name: a.name, amountCents: a.overdueCents || null };
+  /** A situação mais grave de cada academia, mais o que pede conversa sobre o contrato. */
+  private attention(a: PlatformAcademy, today: string, oldest: string | undefined): Attention[] {
+    const item = (reason: Attention['reason'], days: number | null, more: Partial<Attention> = {}): Attention =>
+      ({ academyId: a.id, name: a.name, reason, days, amountCents: null, members: null, contact: null, ...more });
     const since = (instant: string) => diffDays(businessDateOf(new Date(instant), ZONE), today);
-    if (a.situation === 'BLOCKED' || a.situation === 'OVERDUE') return [{ ...base, reason: a.situation, days: oldest ? diffDays(oldest, today) : null }];
-    if (a.situation === 'PENDING') return [{ ...base, reason: 'PENDING', days: since(a.createdAt) }];
+    const late = { amountCents: a.overdueCents || null };
+    if (a.situation === 'BLOCKED') return [item('BLOCKED', oldest ? diffDays(oldest, today) : null, late)];
+
+    const items: Attention[] = [];
+    if (a.memberLimit && a.activeMembers > a.memberLimit) {
+      items.push(item('OVER_LIMIT', null, { members: { active: a.activeMembers, limit: a.memberLimit },
+        contact: a.owner && { name: a.owner.name, email: a.owner.email, phone: a.owner.phone } }));
+    }
+    const trialLeft = a.trialUntil ? diffDays(today, a.trialUntil) : null;
+    if (trialLeft !== null && trialLeft <= TRIAL_NOTICE_DAYS) items.push(item('TRIAL_ENDING', trialLeft));
+    const contractLeft = a.contract ? diffDays(today, a.contract.endsOn) : null;
+    if (contractLeft !== null && a.contract!.startsOn <= today
+      && contractLeft <= (a.contract!.months === 1 ? MONTHLY_NOTICE_DAYS : CONTRACT_NOTICE_DAYS)) items.push(item('CONTRACT_ENDING', contractLeft));
+
     const idle = since(a.lastAccessAt ?? a.createdAt);
-    if (idle >= IDLE_DAYS) return [{ ...base, reason: 'IDLE', days: idle }];
-    return a.priceCents === null ? [{ ...base, reason: 'NO_PLAN', days: null }] : [];
+    if (a.situation === 'OVERDUE') items.push(item('OVERDUE', oldest ? diffDays(oldest, today) : null, late));
+    else if (a.situation === 'PENDING') items.push(item('PENDING', since(a.createdAt)));
+    else if (idle >= IDLE_DAYS) items.push(item('IDLE', idle));
+    if (!a.plan) items.push(item('NO_PLAN', null));
+    return items;
   }
 }

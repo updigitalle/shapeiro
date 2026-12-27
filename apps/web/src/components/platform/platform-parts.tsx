@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { AcademySituation, PlatformAcademy } from '@shapeiro/contracts';
-import { BuildingIcon, Button, ChartIcon, ChevronLeftIcon, LogOutIcon, ReceiptIcon, SkeletonBlock, StatusPill, type StatusTone } from '@shapeiro/ui';
+import { BuildingIcon, Button, ChartIcon, ChevronLeftIcon, LayersIcon, LogOutIcon, ReceiptIcon, SkeletonBlock, StatusPill, type StatusTone } from '@shapeiro/ui';
 import { ptBR } from '../../i18n';
 import { ShapeiroApiError } from '../../lib/api-client';
 import { platformApi } from '../../lib/api-platform';
+import { fillTemplate } from '../../lib/i18n-format';
 import { ShapeiroMark } from '../brand/shapeiro-mark';
 import { ThemeSwitch } from '../theme-switch';
 
@@ -36,10 +37,14 @@ export function ago(instant: string | null): string {
   return new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' }).format(days, 'day');
 }
 
-const TONES: Record<AcademySituation, StatusTone> = { ACTIVE: 'positive', OVERDUE: 'warning', BLOCKED: 'urgent', PENDING: 'neutral' };
+const TONES: Record<AcademySituation, StatusTone> = { ACTIVE: 'positive', OVERDUE: 'warning', BLOCKED: 'urgent', PENDING: 'neutral', TRIAL: 'neutral' };
 
-export function SituationPill({ academy }: { academy: Pick<PlatformAcademy, 'situation'> }) {
-  return <StatusPill tone={TONES[academy.situation]}>{copy.situations[academy.situation]}</StatusPill>;
+export function SituationPill({ academy }: { academy: Pick<PlatformAcademy, 'situation' | 'trialUntil'> }) {
+  return (
+    <StatusPill tone={TONES[academy.situation]}>
+      {academy.situation === 'TRIAL' && academy.trialUntil ? fillTemplate(copy.trialUntil, { date: day(academy.trialUntil) }) : copy.situations[academy.situation]}
+    </StatusPill>
+  );
 }
 
 /** Carrega dados do painel; sem sessão do vendedor, manda para a entrada. */
@@ -103,9 +108,10 @@ const NAV = [
   { href: '/plataforma', label: copy.nav.overview, icon: ChartIcon },
   { href: '/plataforma/academias', label: copy.nav.academies, icon: BuildingIcon },
   { href: '/plataforma/cobrancas', label: copy.nav.invoices, icon: ReceiptIcon },
+  { href: '/plataforma/planos', label: copy.nav.plans, icon: LayersIcon },
 ];
 
-/** Moldura do painel admin: o mesmo menu escuro da academia, com as três áreas do vendedor. */
+/** Moldura do painel admin: o mesmo menu escuro da academia, com as áreas do vendedor. */
 export function PlatformPage({ title, subtitle, back, actions, children }: {
   title: ReactNode; subtitle?: ReactNode; back?: { href: string; label: string }; actions?: ReactNode; children: ReactNode;
 }) {
@@ -121,7 +127,7 @@ export function PlatformPage({ title, subtitle, back, actions, children }: {
         className={`relative flex min-h-[44px] items-center rounded-[12px] font-medium transition-colors ${row ? 'flex-auto justify-center gap-1.5 px-1.5 text-[13px]' : 'gap-2.5 px-3 text-[14.5px]'} ${on
           ? 'bg-[var(--shapeiro-rail-active)] text-[var(--shapeiro-rail-ink)]'
           : 'text-[var(--shapeiro-rail-muted)] hover:bg-[var(--shapeiro-rail-hover)] hover:text-[var(--shapeiro-rail-ink)]'}`}>
-        <span className={`shrink-0 ${on ? 'text-[var(--shapeiro-brand)]' : ''}`}><Icon size={row ? 15 : 17} /></span>
+        <span className={`shrink-0 ${row ? 'max-[480px]:hidden' : ''} ${on ? 'text-[var(--shapeiro-brand)]' : ''}`}><Icon size={row ? 15 : 17} /></span>
         <span className="truncate">{label}</span>
       </Link>
     );

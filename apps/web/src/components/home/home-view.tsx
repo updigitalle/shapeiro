@@ -82,6 +82,11 @@ export function HomeView() {
           {fillTemplate(ptBR.platform.ownerNotice, { price: money(overdue.amountCents), date: day(overdue.dueDate) })}
         </p>
       )}
+      {billing.data?.overLimit && (
+        <p role="status" data-testid="limit-notice" className="rounded-[22px] border border-[var(--shapeiro-border-strong)] bg-[var(--shapeiro-card)] px-4 py-3 text-[14px] text-[var(--shapeiro-ink)]">
+          {fillTemplate(ptBR.platform.limit.ownerNotice, billing.data.overLimit)}
+        </p>
+      )}
       {setup.data && <SetupChecklist status={setup.data} />}
       {notice && <AdminNoticeCard message={notice} onDismiss={() => setNotice(null)} />}
       {home.error && <AdminErrorState error={home.error} onRetry={() => void home.reload()} />}

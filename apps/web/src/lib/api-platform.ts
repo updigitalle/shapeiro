@@ -1,8 +1,9 @@
 import {
   AcademyDetailSchema, CreatedAcademySchema, InviteLinkSchema, PlatformAcademyListSchema, PlatformInvoiceListSchema,
-  PlatformOverviewSchema, PlatformSessionSchema,
-  type AcademyDetail, type CreateAcademyInput, type CreatedAcademy, type InviteLink, type ModuleKey, type PlatformAcademy,
-  type PlatformInvoiceRow, type PlatformLoginInput, type PlatformOverview, type PlatformSessionResponse, type UpdateAcademyInput,
+  PlatformOverviewSchema, PlatformPlanListSchema, PlatformSessionSchema,
+  type AcademyDetail, type CreateAcademyRequest, type CreatedAcademy, type InviteLink, type ModuleKey, type PlatformAcademy,
+  type PlatformInvoiceRow, type PlatformLoginInput, type PlatformOverview, type PlatformPlan, type PlatformSessionResponse, type UpdateAcademyInput,
+  type UpdatePlatformPlanInput,
 } from '@shapeiro/contracts';
 import { API_BASE_URL, ShapeiroApiError, toShapeiroApiError } from './api-client';
 
@@ -67,13 +68,19 @@ export const platformApi = {
   async invoices(): Promise<PlatformInvoiceRow[]> {
     return PlatformInvoiceListSchema.parse(await authed('/platform/invoices')).items;
   },
+  async plans(): Promise<PlatformPlan[]> {
+    return PlatformPlanListSchema.parse(await authed('/platform/plans')).items;
+  },
+  async updatePlan(id: string, input: UpdatePlatformPlanInput): Promise<PlatformPlan[]> {
+    return PlatformPlanListSchema.parse(await authed(`/platform/plans/${id}`, 'PATCH', input)).items;
+  },
   async list(): Promise<PlatformAcademy[]> {
     return PlatformAcademyListSchema.parse(await authed('/platform/academies')).items;
   },
   async detail(id: string): Promise<AcademyDetail> {
     return AcademyDetailSchema.parse(await authed(`/platform/academies/${id}`));
   },
-  async create(input: CreateAcademyInput): Promise<CreatedAcademy> {
+  async create(input: CreateAcademyRequest): Promise<CreatedAcademy> {
     return CreatedAcademySchema.parse(await authed('/platform/academies', 'POST', input));
   },
   async invite(id: string): Promise<InviteLink> {

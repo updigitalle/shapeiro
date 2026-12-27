@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { ModuleKey as PrismaModuleKey } from '@prisma/client';
+import type { ModuleKey as PrismaModuleKey, Prisma } from '@prisma/client';
 import {
   DEFAULT_OPTIONAL_MODULES,
   DEFAULT_ROLE_PERMISSIONS,
@@ -25,7 +25,7 @@ export interface NewAcademy {
   ownerEmail: string;
   /** Opcionais contratados; sem a lista, os padrões do catálogo. */
   modules?: ModuleKey[];
-  plan?: { priceCents: number; dueDay: number; graceDays: number };
+  contract?: Omit<Prisma.PlatformSubscriptionUncheckedCreateInput, 'organizationId'>;
 }
 
 export interface CreatedAcademyIds {
@@ -115,7 +115,7 @@ export class OnboardingService {
         }
       }
 
-      if (input.plan) await tx.platformSubscription.create({ data: { organizationId, ...input.plan } });
+      if (input.contract) await tx.platformSubscription.create({ data: { ...input.contract, organizationId } });
 
       const chosen = input.modules ?? DEFAULT_OPTIONAL_MODULES;
       await tx.organizationModule.createMany({

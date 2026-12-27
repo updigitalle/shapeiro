@@ -6,12 +6,13 @@ import { ACADEMY_SITUATIONS, type AcademySituation, type InviteLink } from '@sha
 import { Button, Drawer, Input, LockIcon, PlusIcon, SurfaceCard } from '@shapeiro/ui';
 import { ptBR } from '../../i18n';
 import { platformApi } from '../../lib/api-platform';
+import { fillTemplate } from '../../lib/i18n-format';
 import { InviteLinkCard } from '../admin/invite-link-card';
 import { ago, ButtonLink, ErrorNote, FilterPills, messageOf, money, PageSkeleton, PlatformPage, SituationPill, usePlatformData } from './platform-parts';
 
 const copy = ptBR.platform;
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const GRID = 'lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_80px_120px_130px] lg:items-center lg:gap-4';
+const GRID = 'lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_104px_120px_130px] lg:items-center lg:gap-4';
 
 export function AcademiesView() {
   const { data, error, reload } = usePlatformData(platformApi.list);
@@ -57,8 +58,8 @@ export function AcademiesView() {
                       <span className="block truncate text-[13px] text-[var(--shapeiro-ink-muted)]">{a.owner?.email}</span>
                     </span>
                     <span><SituationPill academy={a} /></span>
-                    <span className="text-[14px] tabular-nums lg:text-right">{a.activeMembers}<span className="text-[13px] text-[var(--shapeiro-ink-muted)] lg:hidden"> {copy.columns.members.toLowerCase()}</span></span>
-                    <span className="text-[14px] tabular-nums lg:text-right">{a.priceCents === null ? copy.noPlan : money(a.priceCents)}</span>
+                    <span className="text-[14px] tabular-nums lg:text-right"><span className={a.memberLimit && a.activeMembers > a.memberLimit ? 'font-semibold text-[var(--shapeiro-accent)]' : ''}>{a.memberLimit ? fillTemplate(copy.membersOf, { active: a.activeMembers, limit: a.memberLimit }) : a.activeMembers}</span><span className="text-[13px] text-[var(--shapeiro-ink-muted)] lg:hidden"> {copy.columns.members.toLowerCase()}</span></span>
+                    <span className="text-[14px] tabular-nums lg:text-right">{a.priceCents === null ? copy.noPlan : money(a.priceCents)}{a.plan && <span className="block truncate text-[13px] text-[var(--shapeiro-ink-muted)] max-lg:hidden">{a.plan.name}</span>}</span>
                     <span className="text-[13px] text-[var(--shapeiro-ink-muted)] max-lg:hidden lg:text-right">{ago(a.lastAccessAt)}</span>
                   </Link>
                 </li>

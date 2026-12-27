@@ -5,11 +5,15 @@ import { addDays, businessDateOf, businessDateToDateColumn, dateColumnToBusiness
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { datesToIssue, standing } from './billing-rules';
+import { columnsOf, inTrial, termsOf, type ContractTerms } from './contract-rules';
 
 const EVERY_MS = 60 * 60 * 1000;
 const START_DELAY_MS = 30_000;
 /** Com quantos dias de antecedência a cobrança aparece. */
 const AHEAD_DAYS = 10;
+
+/** Aluno que conta para o limite do plano. */
+export const ACTIVE_MEMBER = { deletedAt: null, status: 'ACTIVE' } as const;
 
 @Injectable()
 export class BillingService implements OnModuleInit, OnModuleDestroy {
@@ -54,8 +58,8 @@ onModuleInit(): void {
       where: { organizationId }, include: { organization: { select: { timezone: true } } },
     });
     if (!sub) return;
-    if (sub.priceCents > 0) {
-      const zone = sub.organization.timezone;
+    const zone = sub.organization.timezone;
+    if (sub.priceCents > 0 && !inTrial(termsOf(sub).trialUntil, businessDateOf(now, zone))) {
       const issued = await this.prisma.platformInvoice.findMany({ where: { organizationId }, select: { dueDate: true } });
       const dates = datesToIssue({
         from: sub.billingFrom ? dateColumnToBusinessDate(sub.billingFrom) : businessDateOf(sub.createdAt, zone),
@@ -70,35 +74,29 @@ onModuleInit(): void {
     await this.apply(organizationId, now);
   }
 
-  /** Muda o contrato. O que já venceu fica como estava; o resto segue o plano novo, sem cobrar meses passados. */
-  async changePlan(organizationId: string, input: { priceCents?: number; dueDay?: number; graceDays?: number }, now = new Date()): Promise<void> {
-    // Fecha as contas do plano antigo antes de trocar.
+  /**
+   * Grava os termos novos. O que já venceu fica como estava; o resto segue o contrato novo, sem cobrar meses passados.
+   * `resolve` recebe os termos atuais (null para academia sem contrato) e a data de hoje na academia.
+   */
+  async changeContract(organizationId: string, resolve: (current: ContractTerms | null, today: string) => ContractTerms,
+    now = new Date()): Promise<{ before: ContractTerms | null; after: ContractTerms }> {
+    // Fecha as contas do contrato antigo antes de trocar.
     await this.runFor(organizationId, now);
-    const sub = await this.prisma.platformSubscription.findUnique({
-      where: { organizationId }, include: { organization: { select: { timezone: true } } },
-    });
-    if (!sub) {
-      if (input.priceCents === undefined || input.dueDay === undefined) {
-        throw new ApiException(HttpStatus.BAD_REQUEST, 'VALIDATION_ERROR', 'Informe a mensalidade e o dia do vencimento.');
-      }
-      await this.prisma.platformSubscription.create({
-        data: { organizationId, priceCents: input.priceCents, dueDay: input.dueDay, graceDays: input.graceDays ?? 7 },
-      });
-    } else {
-      const today = businessDateToDateColumn(businessDateOf(now, sub.organization.timezone));
-      const priceCents = input.priceCents ?? sub.priceCents;
-      const restart = (input.dueDay ?? sub.dueDay) !== sub.dueDay || (sub.priceCents === 0 && priceCents > 0);
-      const notDue = { organizationId, paidAt: null, dueDate: { gt: today } };
-      await this.prisma.$transaction([
-        this.prisma.platformSubscription.update({ where: { organizationId }, data: {
-          priceCents, dueDay: input.dueDay, graceDays: input.graceDays, ...(restart ? { billingFrom: today } : {}),
-        } }),
-        priceCents > 0
-          ? this.prisma.platformInvoice.updateMany({ where: notDue, data: { amountCents: priceCents } })
-          : this.prisma.platformInvoice.deleteMany({ where: notDue }),
-      ]);
-    }
+    const organization = await this.prisma.organization.findUniqueOrThrow({
+      where: { id: organizationId }, select: { timezone: true, platformSubscription: true } });
+    const today = businessDateOf(now, organization.timezone);
+    const before = organization.platformSubscription && termsOf(organization.platformSubscription);
+    const after = resolve(before, today);
+    const data = columnsOf(after);
+    const notDue = { organizationId, paidAt: null, dueDate: { gt: businessDateToDateColumn(today) } };
+    await this.prisma.$transaction([
+      this.prisma.platformSubscription.upsert({ where: { organizationId }, update: data, create: { organizationId, ...data } }),
+      after.priceCents > 0 && !inTrial(after.trialUntil, today)
+        ? this.prisma.platformInvoice.updateMany({ where: notDue, data: { amountCents: after.priceCents } })
+        : this.prisma.platformInvoice.deleteMany({ where: notDue }),
+    ]);
     await this.runFor(organizationId, now);
+    return { before, after };
   }
 
   /** Situação da cobrança hoje; null para academia sem assinatura. */
@@ -112,7 +110,8 @@ onModuleInit(): void {
     });
     const today = businessDateOf(now, sub.organization.timezone);
     const rows = open.map((i) => ({ dueDate: dateColumnToBusinessDate(i.dueDate), amountCents: i.amountCents, paidAt: i.paidAt }));
-    return { sub, today, open: rows, standing: standing(rows, sub.graceDays, today) };
+    // No teste, nem atraso antigo bloqueia.
+    return { sub, today, open: rows, standing: inTrial(termsOf(sub).trialUntil, today) ? 'ACTIVE' as const : standing(rows, sub.graceDays, today) };
   }
 
   async apply(organizationId: string, now = new Date()): Promise<void> {
@@ -148,10 +147,13 @@ onModuleInit(): void {
     await this.apply(invoice.organizationId);
   }
 
-  /** Cobrança vencida mais antiga, para avisar o dono. */
+  /** O que o dono precisa saber do contrato: cobrança vencida mais antiga e alunos além do plano. */
   async notice(organizationId: string): Promise<BillingNotice> {
     const current = await this.situation(organizationId);
     const oldest = current?.open.find((i) => i.dueDate < current.today);
-    return { overdue: oldest ? { dueDate: oldest.dueDate, amountCents: oldest.amountCents } : null };
+    const limit = current?.sub.memberLimit;
+    const active = limit ? await this.prisma.member.count({ where: { organizationId, ...ACTIVE_MEMBER } }) : 0;
+    return { overdue: oldest ? { dueDate: oldest.dueDate, amountCents: oldest.amountCents } : null,
+      ...(limit && active > limit ? { overLimit: { active, limit } } : {}) };
   }
 }

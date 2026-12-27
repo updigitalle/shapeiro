@@ -60,7 +60,7 @@ test.describe('Fase 6 — CrossFit com o dono da academia A (E2E-17)', () => {
     await gotoHydrated(page, '/admin/crossfit');
     await expect(page.getByTestId('crossfit-module-off')).toBeVisible();
     await expect(page.getByRole('link', { name: ptBR.admin.nav.crossfit })).toHaveCount(0);
-    await setModulesAsSeller(page, session.user.organization.id, ['schedule', 'workouts', 'assessments', 'portals', 'crm', 'crossfit']);
+    await setModulesAsSeller(page, session.user.organization.id, ['schedule', 'workouts', 'assessments', 'portals', 'crossfit']);
     await gotoHydrated(page, '/admin');
     await page.getByRole('link', { name: ptBR.admin.nav.crossfit }).first().click();
     await page.waitForURL(/\/admin\/crossfit$/);

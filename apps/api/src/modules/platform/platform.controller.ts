@@ -1,14 +1,15 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
-  CreateAcademySchema, ResetLinkSchema, UpdateAcademyModulesSchema, UpdateAcademySchema,
-  type CreateAcademyInput, type ResetLinkInput, type UpdateAcademyInput, type UpdateAcademyModulesInput,
+  CreateAcademySchema, ResetLinkSchema, UpdateAcademyModulesSchema, UpdateAcademySchema, UpdatePlatformPlanSchema,
+  type CreateAcademyInput, type ResetLinkInput, type UpdateAcademyInput, type UpdateAcademyModulesInput, type UpdatePlatformPlanInput,
 } from '@shapeiro/contracts';
 import { Public } from '../../common/decorators/public.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { BillingService } from './billing.service';
 import { PlatformGuard } from './platform.guard';
 import { PlatformOverviewService } from './platform-overview.service';
+import { PlansService } from './plans.service';
 import { PlatformService } from './platform.service';
 
 @ApiTags('platform')
@@ -18,10 +19,16 @@ import { PlatformService } from './platform.service';
 @Controller('platform')
 export class PlatformController {
   constructor(private readonly service: PlatformService, private readonly billing: BillingService,
-    private readonly overviewService: PlatformOverviewService) {}
+    private readonly overviewService: PlatformOverviewService, private readonly plansService: PlansService) {}
 
   @Get('overview')
   overview() { return this.overviewService.get(); }
+
+  @Get('plans')
+  plans() { return this.plansService.list(); }
+
+  @Patch('plans/:id')
+  updatePlan(@Param('id') id: string, @Body(new ZodValidationPipe(UpdatePlatformPlanSchema)) body: UpdatePlatformPlanInput) { return this.plansService.update(id, body); }
 
   @Get('academies')
   list() { return this.service.list(); }

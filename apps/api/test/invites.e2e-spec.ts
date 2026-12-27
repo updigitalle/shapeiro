@@ -41,7 +41,8 @@ describe('Convite por link no lugar de senha', () => {
     expect(body.status).toBe('INVITED');
 
     const info = await request(ctx.httpServer).get(`/api/v1/invites/${token}`).expect(200);
-    expect(info.body).toEqual({ organizationName: expect.any(String), email, needsNewPassword: true });
+    expect(info.body).toEqual({ organizationName: expect.any(String), email, needsNewPassword: true,
+      fullName: newUser(email).fullName, phone: body.phone });
 
     await accept(token, 'SenhaDaPessoa!1').expect(204);
     await loginAs(ctx.httpServer, { email, password: 'SenhaDaPessoa!1' });

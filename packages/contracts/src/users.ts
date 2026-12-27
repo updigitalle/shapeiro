@@ -76,6 +76,9 @@ export type CreatedUser = z.infer<typeof CreatedUserSchema>;
 export const InviteInfoSchema = z.object({
   organizationName: z.string().min(1),
   email: z.string().email(),
+  /** Dados do cadastro, só para a pessoa conferir (não se edita por aqui). */
+  fullName: z.string(),
+  phone: z.string().nullable(),
   needsNewPassword: z.boolean(),
 });
 export type InviteInfo = z.infer<typeof InviteInfoSchema>;

@@ -38,15 +38,15 @@ export class InvitesService {
     const user = await this.prisma.user.findFirst({
       where: { accountId: invite.accountId, organizationId: invite.organizationId, deletedAt: null,
         ...(invite.resetsPassword ? {} : { status: 'INVITED' as const }) },
-      select: { id: true, status: true },
+      select: { id: true, status: true, fullName: true, phone: true },
     });
     if (!user) throw invalidInvite();
-    return { invite, userId: user.id, invited: user.status === 'INVITED' };
+    return { invite, userId: user.id, invited: user.status === 'INVITED', fullName: user.fullName, phone: user.phone };
   }
 
   async info(token: string): Promise<InviteInfo> {
-    const { invite } = await this.find(token);
-    return { organizationName: invite.organization.name, email: invite.account.email,
+    const { invite, fullName, phone } = await this.find(token);
+    return { organizationName: invite.organization.name, email: invite.account.email, fullName, phone,
       needsNewPassword: invite.resetsPassword || invite.account.passwordHash === null };
   }
 

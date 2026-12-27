@@ -1468,6 +1468,9 @@ enum BodyFatProtocol {
   POLLOCK_3
   POLLOCK_7
   BIOIMPEDANCE
+  GUEDES
+  FAULKNER
+  NAVY
 }
 
 enum PhotoPose {

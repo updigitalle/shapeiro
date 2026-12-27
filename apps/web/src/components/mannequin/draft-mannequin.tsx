@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { BODY_SITES, defaultMannequinLook, type AssessmentSex, type BodyRegion, type BodySite } from '@shapeiro/contracts';
 import { ptBR } from '../../i18n';
+import { HEIGHT_CM } from '../assessment/assessment-draft';
+import { autoFormat, heightToCm } from '../assessment/assessment-mask';
 import { fitCached } from '../../lib/mannequin/load';
 import { REGION_FIT_SITE } from '../../lib/mannequin/core';
 import type { MannequinView } from './body-model';
@@ -12,6 +14,7 @@ import { useMannequinBody } from './mannequin-studio';
 const BodyModel = dynamic(() => import('./body-model').then((m) => m.BodyModel), { ssr: false });
 const copy = ptBR.mannequin;
 
+const inRange = (h: number | null) => (h !== null && h >= HEIGHT_CM.min && h <= HEIGHT_CM.max ? h : null);
 const toNumber = (s: string | undefined) => {
   const n = Number((s ?? '').trim().replace(',', '.'));
   return s && Number.isFinite(n) && n > 0 ? n : null;
@@ -42,8 +45,8 @@ export function DraftMannequin({ sex, height, weight, measurements, selected, vi
     if (!body) return null;
     const [s, h, w, m] = JSON.parse(settled) as [AssessmentSex, string, string, Partial<Record<BodySite, string>>];
     const cm: Partial<Record<BodySite, number>> = {};
-    for (const site of BODY_SITES) { const v = toNumber(m[site]); if (v !== null) cm[site] = v; }
-    return fitCached(body, { sex: s, heightCm: toNumber(h), weightKg: toNumber(w), bodyFatPercent: null, measurements: cm }).shape;
+    for (const site of BODY_SITES) { const v = toNumber(autoFormat(site, m[site] ?? '')); if (v !== null) cm[site] = v; }
+    return fitCached(body, { sex: s, heightCm: inRange(heightToCm(h)), weightKg: toNumber(autoFormat('weight', w)), bodyFatPercent: null, measurements: cm }).shape;
   }, [body, settled]);
 
   const value = selected ? toNumber(measurements[REGION_FIT_SITE[selected]]) : null;

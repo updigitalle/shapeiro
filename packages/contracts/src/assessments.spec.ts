@@ -71,3 +71,28 @@ describe('Laudo: classificações da OMS', () => {
     expect(waistHipRisk('FEMALE', null)).toBeNull();
   });
 });
+
+describe('outros métodos de gordura', () => {
+  it('Guedes (3 dobras, universitários brasileiros) e Faulkner (4 dobras) não precisam de idade', () => {
+    expect(skinfoldBodyFat('GUEDES', 'MALE', null, { TRICEPS: 10, SUPRAILIAC: 15, ABDOMINAL: 20 })).toBe(16.8);
+    expect(skinfoldBodyFat('GUEDES', 'FEMALE', null, { SUBSCAPULAR: 12, SUPRAILIAC: 15, THIGH: 25 })).toBe(23.5);
+    expect(skinfoldBodyFat('FAULKNER', 'MALE', null, { TRICEPS: 10, SUBSCAPULAR: 12, SUPRAILIAC: 15, ABDOMINAL: 20 })).toBe(14.5);
+  });
+
+  it('Marinha dos EUA usa só a fita e a altura', () => {
+    const base = { age: null, weightKg: 80, protocol: 'NAVY' as const, bodyFatPercentInput: null, skinfolds: {} };
+    expect(bodyComposition({ ...base, sex: 'MALE', heightCm: 175, measurements: { NECK: 38, ABDOMEN: 85 } }).bodyFatPercent).toBe(16.9);
+    expect(bodyComposition({ ...base, sex: 'FEMALE', heightCm: 165, measurements: { NECK: 32, WAIST: 70, HIPS: 98 } }).bodyFatPercent).toBe(26.4);
+    expect(bodyComposition({ ...base, sex: 'MALE', heightCm: 175, measurements: { NECK: 38 } }).bodyFatPercent).toBeNull();
+    expect(bodyComposition({ ...base, sex: 'MALE', heightCm: null, measurements: { NECK: 38, ABDOMEN: 85 } }).bodyFatPercent).toBeNull();
+    expect(bodyComposition({ ...base, sex: 'MALE', heightCm: 175, measurements: { NECK: 50, ABDOMEN: 45 } }).bodyFatPercent).toBeNull();
+  });
+
+  it('salvar pede o que o método usa', () => {
+    const draft = { memberId: 'cmxwpif5z00jev9jc6jhslnr8', assessedOn: '2026-12-26', sex: 'MALE' as const, weightKg: 80, heightCm: 175 };
+    const sem = CreateAssessmentSchema.safeParse({ ...draft, protocol: 'NAVY', measurements: { NECK: 38 } });
+    expect(sem.success).toBe(false);
+    expect(CreateAssessmentSchema.safeParse({ ...draft, protocol: 'NAVY', measurements: { NECK: 38, ABDOMEN: 85 } }).success).toBe(true);
+    expect(CreateAssessmentSchema.safeParse({ ...draft, protocol: 'GUEDES', skinfolds: { TRICEPS: 10 } }).success).toBe(false);
+  });
+});

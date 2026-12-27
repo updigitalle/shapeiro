@@ -11,7 +11,7 @@ test.describe('Fase 0 — Tema Claro/Escuro e Responsividade (E2E-06)', () => {
     await assertRealBackendReady(page);
   });
 
-  test('E2E-06: alternância claro/escuro aplica tokens Rito, persiste após reload e mantém desktop/mobile sem overflow', async ({
+  test('E2E-06: alternância claro/escuro aplica a paleta Shape On, persiste após reload e mantém desktop/mobile sem overflow', async ({
     page,
   }) => {
     const monitor = attachRuntimeMonitors(page);
@@ -43,7 +43,7 @@ test.describe('Fase 0 — Tema Claro/Escuro e Responsividade (E2E-06)', () => {
     expect(themeSnapshot.stored).toBe(targetTheme);
     expect(themeSnapshot.hasDarkClass).toBe(targetTheme === 'dark');
     expect(themeSnapshot.paperBg).toBe(
-      targetTheme === 'dark' ? 'rgb(11, 13, 18)' : 'rgb(245, 245, 243)',
+      targetTheme === 'dark' ? 'rgb(10, 13, 11)' : 'rgb(243, 245, 241)',
     );
 
     // Recarrega e confirma persistência do tema escolhido

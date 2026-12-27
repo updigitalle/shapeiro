@@ -95,6 +95,8 @@ test.describe('Agenda de aulas com o dono da academia A (E2E-20)', () => {
     await form.getByTestId('schedule-save').click();
     await expect(page.getByTestId('schedule-form')).toBeHidden({ timeout: 15_000 });
 
+    // Aos domingos, a aula de amanhã já é da semana seguinte
+    if (tomorrowWeekday === 1) await page.getByRole('button', { name: copy.nextWeek }).click();
     // Seleção de dia na grade (tipo Excel): clicar na coluna destaca o dia e limpa ao clicar de novo
     const dayHeaders = page.getByTestId('agenda-grid').locator('[data-testid^="agenda-day-"]');
     await dayHeaders.nth(2).click();

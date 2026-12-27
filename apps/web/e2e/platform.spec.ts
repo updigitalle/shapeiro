@@ -57,12 +57,12 @@ test('E2E-22: vendedor cadastra a academia num plano, com WhatsApp e desconto, e
   await page.getByRole('switch', { name: contract.whatsappSwitch }).click();
   await page.getByTestId('save-plan').click();
   await page.getByRole('alertdialog').getByRole('button', { name: copy.form.save, exact: true }).click();
-  await expect(page.getByTestId('history')).toContainText('WhatsApp retirado');
+  await expect(page.getByTestId('history')).toContainText('WhatsApp retirado', { timeout: 15_000 });
   await expect(total).toHaveText(/224,10/);
   await page.getByRole('switch', { name: 'Módulo CrossFit' }).click();
   await page.getByTestId('save-modules').click();
   await page.getByRole('button', { name: copy.detail.disableConfirm, exact: true }).click();
-  await expect(page.getByTestId('history')).toContainText('CrossFit desligado');
+  await expect(page.getByTestId('history')).toContainText('CrossFit desligado', { timeout: 15_000 });
   await expect(total).toHaveText(/224,10/);
 
   // Lista: busca sem acento

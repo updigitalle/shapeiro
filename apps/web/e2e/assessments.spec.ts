@@ -105,7 +105,8 @@ test.describe('Fase 4 — Avaliação física com o dono da academia A (E2E-15)'
       await page.getByRole('radiogroup', { name: new RegExp(`^${q}\\.`) }).getByRole('radio', { name: copy.form.no }).click();
     }
     await next();
-    await expect(page.getByTestId('assessment-height')).toHaveValue('178,5');
+    // Digitou 178,5 na avaliação anterior; a tela mostra a altura em metros
+    await expect(page.getByTestId('assessment-height')).toHaveValue('1,785');
     await basics('2026-12-01', '82,4');
     await page.getByLabel(copy.form.systolic).fill('145');
     await page.getByLabel(copy.form.diastolic).fill('92');

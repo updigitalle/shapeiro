@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import type { LoginResponse } from '@shapeiro/contracts';
+import { MyCashResponseSchema } from '@shapeiro/contracts';
 import { ptBR } from '../src/i18n';
 import {
   assertRealBackendReady,
@@ -13,6 +14,8 @@ import {
 } from './helpers/phase0-e2e';
 
 const copy = ptBR.ops.finance;
+
+const brl = (cents: number) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ');
 
 function isoDaysAgo(days: number): string {
   const d = new Date(Date.now() - days * 86_400_000);
@@ -30,6 +33,8 @@ test.describe('Fase 8 — Mensalidades e caixa (E2E-19)', () => {
   let session: LoginResponse;
   let memberId = '';
   let headers: Record<string, string> = {};
+  // O que já entrou hoje antes deste arquivo (na bateria completa, a agenda vende um plano)
+  let before = { received: 0, drawer: 0, pix: 0 };
   const stamp = Date.now().toString(36);
   const planName = `Mensal Caixa ${stamp}`;
   const memberName = `Aluno Caixa ${stamp}`;
@@ -54,6 +59,10 @@ test.describe('Fase 8 — Mensalidades e caixa (E2E-19)', () => {
     });
     expect(member.status()).toBe(201);
     memberId = ((await member.json()) as { id: string }).id;
+    const cash = await page.request.get(`${E2E_API_BASE_URL}/cash/me`, { headers });
+    expect(cash.status()).toBe(200);
+    const totals = MyCashResponseSchema.parse(await cash.json()).current?.totals;
+    if (totals) before = { received: totals.receivedCents - totals.refundedCents, drawer: totals.expectedCashCents, pix: totals.byMethod.PIX ?? 0 };
   });
 
   test.afterAll(async () => {
@@ -108,20 +117,20 @@ test.describe('Fase 8 — Mensalidades e caixa (E2E-19)', () => {
     const monitor = attachRuntimeMonitors(page);
     await navigateInShell(page, '/admin/mensalidades');
     const day = page.getByTestId('cash-open-card');
-    // Recebido hoje: 150 em dinheiro + 30 em Pix; na gaveta só o dinheiro (troco padrão R$ 0)
-    await expect(day).toContainText('R$ 180,00', { timeout: 15_000 });
-    await expect(day).toContainText('R$ 150,00');
-    await expect(page.getByTestId('cash-method-PIX')).toContainText('R$ 30,00');
+    // Somam hoje: 150 em dinheiro + 30 em Pix; na gaveta só o dinheiro (troco padrão R$ 0)
+    await expect(day).toContainText(brl(before.received + 18_000), { timeout: 15_000 });
+    await expect(day).toContainText(brl(before.drawer + 15_000));
+    await expect(page.getByTestId('cash-method-PIX')).toContainText(brl(before.pix + 3_000));
     await page.getByTestId('cash-movement').click();
     await page.getByTestId('movement-amount').fill('50');
     await page.getByTestId('movement-reason').fill('Depósito no banco');
     await page.getByTestId('movement-save').click();
-    await expect(day).toContainText('R$ 100,00', { timeout: 15_000 });
+    await expect(day).toContainText(brl(before.drawer + 10_000), { timeout: 15_000 });
     await page.getByTestId('cash-day').locator('summary').click();
     await expect(page.getByTestId('cash-entries')).toContainText('Depósito no banco');
 
     await page.getByTestId('cash-close').click();
-    await page.getByTestId('close-counted').fill('95,00');
+    await page.getByTestId('close-counted').fill(((before.drawer + 9_500) / 100).toFixed(2).replace('.', ','));
     await expect(page.getByTestId('close-difference')).toHaveText('Faltando R$ 5,00.');
     await page.getByTestId('close-confirm').click();
     await expect(page.getByText('Dia fechado. Faltando R$ 5,00.')).toBeVisible({ timeout: 15_000 });

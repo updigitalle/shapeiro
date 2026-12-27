@@ -153,6 +153,8 @@ test.describe('Fase 7 — App do aluno (E2E-18)', () => {
     await phone.getByTestId('workout-effort').selectOption('8');
     await expect(phone.getByTestId('workout-finish')).toHaveText('Concluir treino · 2 séries');
     await phone.getByTestId('workout-finish').click();
+    // Faltam séries sem marcar: o app confirma antes de concluir
+    await phone.getByRole('alertdialog').getByRole('button', { name: copy.workout.finish, exact: true }).click();
     await expect(phone.getByTestId('workout-saved')).toContainText('2 séries de Treino A · Superiores');
 
     // Início sugere o B; evolução conta o treino e o recorde
@@ -176,7 +178,8 @@ test.describe('Fase 7 — App do aluno (E2E-18)', () => {
     // QR de check-in
     await phone.getByTestId('member-tab-checkin').click();
     const qr = phone.getByTestId('member-checkin-qr');
-    await expect(qr).toBeVisible();
+    // Primeira visita: o servidor de desenvolvimento ainda monta esta tela
+    await expect(qr).toBeVisible({ timeout: 30_000 });
     checkinCode = (await qr.getAttribute('data-qr-value')) ?? '';
     expect(checkinCode).toMatch(/^PFC1\./);
     monitor.assertClean();

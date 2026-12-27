@@ -11,7 +11,7 @@ export const AssessmentSexSchema = z.enum(ASSESSMENT_SEXES);
 export type AssessmentSex = z.infer<typeof AssessmentSexSchema>;
 
 /** Protocolo de % de gordura. BIOIMPEDANCE = valor digitado da balança. */
-export const BODY_FAT_PROTOCOLS = ['NONE', 'POLLOCK_3', 'POLLOCK_7', 'BIOIMPEDANCE'] as const;
+export const BODY_FAT_PROTOCOLS = ['NONE', 'POLLOCK_3', 'POLLOCK_7', 'GUEDES', 'FAULKNER', 'NAVY', 'BIOIMPEDANCE'] as const;
 export const BodyFatProtocolSchema = z.enum(BODY_FAT_PROTOCOLS);
 export type BodyFatProtocol = z.infer<typeof BodyFatProtocolSchema>;
 
@@ -19,11 +19,18 @@ export const SKINFOLD_SITES = ['CHEST', 'MIDAXILLARY', 'TRICEPS', 'SUBSCAPULAR',
 export const SkinfoldSiteSchema = z.enum(SKINFOLD_SITES);
 export type SkinfoldSite = z.infer<typeof SkinfoldSiteSchema>;
 
-/** Dobras exigidas por protocolo (Jackson & Pollock). */
-export const PROTOCOL_SKINFOLDS: Record<Exclude<BodyFatProtocol, 'NONE' | 'BIOIMPEDANCE'>, Record<AssessmentSex, readonly SkinfoldSite[]>> = {
+/** Protocolos que usam o adipômetro. */
+export type SkinfoldProtocol = 'POLLOCK_3' | 'POLLOCK_7' | 'GUEDES' | 'FAULKNER';
+
+/** Dobras exigidas por protocolo (Jackson & Pollock, Guedes 1985, Faulkner 1968). */
+export const PROTOCOL_SKINFOLDS: Record<SkinfoldProtocol, Record<AssessmentSex, readonly SkinfoldSite[]>> = {
   POLLOCK_3: { MALE: ['CHEST', 'ABDOMINAL', 'THIGH'], FEMALE: ['TRICEPS', 'SUPRAILIAC', 'THIGH'] },
   POLLOCK_7: { MALE: SKINFOLD_SITES, FEMALE: SKINFOLD_SITES },
+  GUEDES: { MALE: ['TRICEPS', 'SUPRAILIAC', 'ABDOMINAL'], FEMALE: ['SUBSCAPULAR', 'SUPRAILIAC', 'THIGH'] },
+  FAULKNER: { MALE: ['TRICEPS', 'SUBSCAPULAR', 'SUPRAILIAC', 'ABDOMINAL'], FEMALE: ['TRICEPS', 'SUBSCAPULAR', 'SUPRAILIAC', 'ABDOMINAL'] },
 };
+export const skinfoldSites = (protocol: BodyFatProtocol, sex: AssessmentSex): readonly SkinfoldSite[] =>
+  protocol in PROTOCOL_SKINFOLDS ? PROTOCOL_SKINFOLDS[protocol as SkinfoldProtocol][sex] : [];
 
 /** Regiões do manequim. Cada uma tem um ou mais pontos de medida. */
 export const BODY_REGIONS = [
@@ -42,6 +49,11 @@ export const BODY_SITES = [
 ] as const;
 export const BodySiteSchema = z.enum(BODY_SITES);
 export type BodySite = z.infer<typeof BodySiteSchema>;
+
+/** Marinha dos EUA (Hodgdon & Beckett): só fita métrica. Homem mede o abdômen (umbigo); mulher, cintura e quadril. */
+export const NAVY_SITES: Record<AssessmentSex, readonly BodySite[]> = {
+  MALE: ['NECK', 'ABDOMEN'], FEMALE: ['NECK', 'WAIST', 'HIPS'],
+};
 
 export const SITE_REGION: Record<BodySite, BodyRegion> = {
   NECK: 'NECK', SHOULDERS: 'SHOULDERS', CHEST: 'CHEST', WAIST: 'WAIST', ABDOMEN: 'ABDOMEN', HIPS: 'HIPS',
@@ -108,6 +120,7 @@ const assessmentFields = {
 type AssessmentShape = {
   sex: AssessmentSex; protocol: BodyFatProtocol; bodyFatPercentInput: number | null; systolic: number | null; diastolic: number | null;
   skinfolds: Partial<Record<SkinfoldSite, number>>;
+  heightCm: number | null; measurements: Partial<Record<BodySite, number>>;
 };
 const checkAssessment = (a: AssessmentShape, ctx: z.RefinementCtx) => {
   if (a.protocol === 'BIOIMPEDANCE' && a.bodyFatPercentInput === null) {
@@ -116,11 +129,13 @@ const checkAssessment = (a: AssessmentShape, ctx: z.RefinementCtx) => {
   if (a.protocol !== 'BIOIMPEDANCE' && a.bodyFatPercentInput !== null) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['bodyFatPercentInput'], message: 'O % digitado só vale para bioimpedância.' });
   }
-  if (a.protocol === 'POLLOCK_3' || a.protocol === 'POLLOCK_7') {
-    const missing = PROTOCOL_SKINFOLDS[a.protocol][a.sex].filter((site) => a.skinfolds[site] === undefined);
-    if (missing.length) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['skinfolds'], message: `Faltam dobras do protocolo: ${missing.join(', ')}.` });
-    }
+  const missing = skinfoldSites(a.protocol, a.sex).filter((site) => a.skinfolds[site] === undefined);
+  if (missing.length) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['skinfolds'], message: `Faltam dobras do protocolo: ${missing.join(', ')}.` });
+  }
+  if (a.protocol === 'NAVY' && (a.heightCm === null || NAVY_SITES[a.sex].some((site) => a.measurements[site] === undefined))) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['measurements'],
+      message: `Para o método da Marinha, informe a altura e as medidas de ${a.sex === 'MALE' ? 'pescoço e abdômen' : 'pescoço, cintura e quadril'}.` });
   }
   if ((a.systolic === null) !== (a.diastolic === null) || (a.systolic !== null && a.diastolic !== null && a.diastolic >= a.systolic)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['diastolic'], message: 'Pressão: informe as duas, com a máxima maior que a mínima.' });
@@ -147,16 +162,38 @@ export function ageOnDate(birthDate: string, onDate: string): number {
 
 const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
 
+/** Siri: densidade corporal → % de gordura, dentro da faixa aceita. */
+const siri = (density: number): number | null => {
+  const percent = 495 / density - 450;
+  return Number.isFinite(percent) ? round(Math.min(70, Math.max(2, percent)), 1) : null;
+};
+
+/** % de gordura pela fita (Marinha dos EUA, versão em centímetros). Null se faltar medida. */
+export function navyBodyFat(sex: AssessmentSex, heightCm: number | null, m: Partial<Record<BodySite, number>>): number | null {
+  if (!heightCm || NAVY_SITES[sex].some((site) => !m[site])) return null;
+  const girth = sex === 'MALE' ? m.ABDOMEN! - m.NECK! : m.WAIST! + m.HIPS! - m.NECK!;
+  if (girth <= 0) return null;
+  const density = sex === 'MALE'
+    ? 1.0324 - 0.19077 * Math.log10(girth) + 0.15456 * Math.log10(heightCm)
+    : 1.29579 - 0.35004 * Math.log10(girth) + 0.221 * Math.log10(heightCm);
+  return siri(density);
+}
+
 /**
- * Densidade corporal por Jackson & Pollock (3 ou 7 dobras) e % de gordura por Siri.
- * Retorna null se faltar dobra ou idade.
+ * % de gordura pelas dobras. Jackson & Pollock usa a idade; Guedes e Faulkner, não.
+ * Retorna null se faltar dobra (ou idade, quando o protocolo pede).
  */
-export function skinfoldBodyFat(protocol: 'POLLOCK_3' | 'POLLOCK_7', sex: AssessmentSex, age: number | null,
+export function skinfoldBodyFat(protocol: SkinfoldProtocol, sex: AssessmentSex, age: number | null,
   skinfolds: Partial<Record<SkinfoldSite, number>>): number | null {
-  if (age === null || age < 10 || age > 100) return null;
   const sites = PROTOCOL_SKINFOLDS[protocol][sex];
   if (sites.some((site) => skinfolds[site] === undefined)) return null;
   const s = sites.reduce((sum, site) => sum + skinfolds[site]!, 0);
+  if (protocol === 'GUEDES') {
+    return siri(sex === 'MALE' ? 1.17136 - 0.06706 * Math.log10(s) : 1.1665 - 0.07063 * Math.log10(s));
+  }
+  // Faulkner dá o % direto, sem densidade
+  if (protocol === 'FAULKNER') return round(Math.min(70, Math.max(2, 5.783 + 0.153 * s)), 1);
+  if (age === null || age < 10 || age > 100) return null;
   let density: number;
   if (protocol === 'POLLOCK_7') {
     density = sex === 'MALE'
@@ -167,8 +204,7 @@ export function skinfoldBodyFat(protocol: 'POLLOCK_3' | 'POLLOCK_7', sex: Assess
       ? 1.10938 - 0.0008267 * s + 0.0000016 * s * s - 0.0002574 * age
       : 1.0994921 - 0.0009929 * s + 0.0000023 * s * s - 0.0001392 * age;
   }
-  const percent = 495 / density - 450;
-  return Number.isFinite(percent) ? round(Math.min(70, Math.max(2, percent)), 1) : null;
+  return siri(density);
 }
 
 export interface BodyComposition {
@@ -187,7 +223,9 @@ export function bodyComposition(input: {
   const { weightKg, heightCm, measurements } = input;
   const bmi = weightKg && heightCm ? round(weightKg / (heightCm / 100) ** 2, 1) : null;
   const bodyFatPercent = input.protocol === 'BIOIMPEDANCE' ? input.bodyFatPercentInput
-    : input.protocol === 'NONE' ? null : skinfoldBodyFat(input.protocol, input.sex, input.age, input.skinfolds);
+    : input.protocol === 'NONE' ? null
+      : input.protocol === 'NAVY' ? navyBodyFat(input.sex, heightCm, measurements)
+        : skinfoldBodyFat(input.protocol, input.sex, input.age, input.skinfolds);
   const fatMassKg = bodyFatPercent !== null && weightKg ? round((weightKg * bodyFatPercent) / 100, 1) : null;
   const folds = Object.values(input.skinfolds).filter((v): v is number => typeof v === 'number');
   return {

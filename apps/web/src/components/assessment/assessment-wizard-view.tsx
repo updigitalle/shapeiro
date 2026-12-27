@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ASSESSMENT_PHOTO_MAX_BYTES, ASSESSMENT_PHOTO_TYPES, ASSESSMENT_SEXES, BODY_FAT_PROTOCOLS, BODY_REGIONS, BODY_SITES, PERMISSIONS,
-  PHOTO_POSES, PROTOCOL_SKINFOLDS, REGION_SITES, SITE_REGION, SKINFOLD_SITES, ageOnDate, assessmentConsistency, bodyComposition,
+  NAVY_SITES, PHOTO_POSES, REGION_SITES, SITE_REGION, SKINFOLD_SITES, ageOnDate, assessmentConsistency, bodyComposition, skinfoldSites,
   daysBetween, evolutionTone, vitalSignsAlerts,
 } from '@shapeiro/contracts';
 import type {
@@ -29,6 +29,8 @@ import { AdminAccessDenied, AdminErrorState, AdminLoadingState } from '../admin/
 import { Avatar, Delta, num } from '../member/parts';
 import { useSession } from '../session-provider';
 import { type Activity, type Draft, parse, toDraft, toInput } from './assessment-draft';
+import { type Fix, consistencyFix, vitalFix } from './assessment-fix';
+import { blurFormat, formatHeight } from './assessment-mask';
 import type { MannequinView } from '../mannequin/body-model';
 import { DraftMannequin } from '../mannequin/draft-mannequin';
 
@@ -108,7 +110,17 @@ function Wizard({ memberId }: { memberId: string }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [fix, setFix] = useState<Fix | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
+
+  // "Corrigir": depois de trocar de passo, leva o cursor ao campo do aviso
+  useEffect(() => {
+    if (!fix) return;
+    const find = (id: string) => topRef.current?.querySelector<HTMLElement>(id === 'skinfold-first' ? '[data-testid^="skinfold-"]' : `[data-testid="${id}"]`);
+    const el = fix.fields.map(find).find(Boolean);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.focus({ preventScroll: true });
+  }, [fix]);
 
   const previous = list.data?.items[0] ?? null;
   const m = member.data?.member;
@@ -140,12 +152,14 @@ function Wizard({ memberId }: { memberId: string }) {
   const fichaHref = `/admin/alunos/${memberId}?aba=corpo`;
   const index = STEPS.indexOf(step);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => { setDirty(true); setDraft((d) => (d ? { ...d, [key]: value } : d)); };
-  const go = (next: Step) => {
+  const go = (next: Step, target: Fix | null = null) => {
     setMessage(null);
     setStep(next);
+    setFix(target);
     setVisited((v) => new Set(v).add(next));
-    topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!target) topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  const backToReview = () => { if (typeof input === 'string') setMessage(input); else go('conferir'); };
   const nextStep = () => {
     if (step === 'basicos') {
       const weight = parse(draft.weight);
@@ -212,9 +226,10 @@ function Wizard({ memberId }: { memberId: string }) {
         {step === 'anamnese' && <AnamnesisStep draft={draft} set={set} previous={previous} />}
         {step === 'basicos' && <BasicsStep draft={draft} set={set} previous={previous} errors={errors} bmi={composition?.bmi ?? null} />}
         {step === 'gordura' && <FatStep draft={draft} set={set} previous={previous} age={age} composition={composition} goal={goal} />}
-        {step === 'perimetros' && <MeasuresStep draft={draft} set={set} previous={previous} goal={goal} />}
+        {step === 'perimetros' && <MeasuresStep draft={draft} set={set} previous={previous} goal={goal} site={fix?.site} />}
+        {step === 'conferir' && typeof input === 'string' && <AlertLine tone="critical" text={input} />}
         {step === 'conferir' && input && typeof input !== 'string' && (
-          <ReviewStep draft={draft} set={set} input={input} previous={previous} composition={composition} goal={goal} />
+          <ReviewStep draft={draft} set={set} input={input} previous={previous} composition={composition} goal={goal} onFix={(target) => go(target.step, target)} />
         )}
         {step === 'fotos' && saved && <PhotosStep assessment={saved} previous={previous} onChange={setSaved} onError={setMessage} />}
 
@@ -223,6 +238,7 @@ function Wizard({ memberId }: { memberId: string }) {
             <Button variant="ghost" onClick={() => go(STEPS[index - 1]!)} disabled={index === 0}>{w.back}</Button>
           ) : <span />}
           {step === 'conferir' && <Button variant="primary" loading={saving} onClick={() => void save()} data-testid="assessment-save">{saving ? w.saving : w.save}</Button>}
+          {visited.has('conferir') && index < STEPS.indexOf('conferir') && <Button variant="secondary" onClick={backToReview} data-testid="wizard-back-to-review">{w.backToReview}</Button>}
           {index < STEPS.indexOf('conferir') && <Button variant="primary" onClick={nextStep} data-testid="wizard-next">{w.next}</Button>}
           {step === 'fotos' && (
             <Button variant="primary" onClick={() => router.push(fichaHref)} data-testid="wizard-finish">
@@ -255,7 +271,7 @@ function AnamnesisStep({ draft, set, previous }: { draft: Draft; set: SetDraft; 
             <span className="min-w-0 flex-1 text-[var(--shapeiro-ink)]">{i + 1}. {question}</span>
             <div role="radiogroup" aria-label={`${i + 1}. ${question}`} className="flex gap-1">
               {([true, false] as const).map((answer) => (
-                <button key={String(answer)} type="button" role="radio" aria-checked={draft.parq[i] === answer}
+                <button key={String(answer)} type="button" role="radio" aria-checked={draft.parq[i] === answer} data-testid={`parq-${answer ? 'yes' : 'no'}-${i}`}
                   onClick={() => set('parq', draft.parq.map((v, k) => (k === i ? answer : v)))}
                   className={`h-8 rounded-full px-3 text-[12px] font-medium transition-colors ${draft.parq[i] === answer
                     ? 'bg-[var(--shapeiro-ink)] text-[var(--shapeiro-card)]' : 'border border-[var(--shapeiro-border)] text-[var(--shapeiro-ink-soft)] hover:bg-[var(--shapeiro-hover)]'}`}>
@@ -296,8 +312,9 @@ function BasicsStep({ draft, set, previous, errors, bmi }: { draft: Draft; set: 
   const vitals = vitalSignsAlerts({ systolic: n(draft.systolic), diastolic: n(draft.diastolic), restingHeartRate: n(draft.heartRate), parq: null });
   const field = (label: string, key: 'weight' | 'height' | 'heartRate' | 'systolic' | 'diastolic', prev: number | null | undefined, unit: string, testId?: string, error?: string) => (
     <div className="flex flex-col gap-1">
-      <Input label={label} inputMode="decimal" value={draft[key]} error={error} onChange={(e) => set(key, e.target.value)} data-testid={testId} />
-      <Before value={prev !== null && prev !== undefined ? `${num(prev)}${unit}` : null} />
+      <Input label={label} inputMode="decimal" value={draft[key]} error={error} onChange={(e) => set(key, e.target.value)} data-testid={testId}
+        onBlur={key === 'heartRate' ? undefined : blurFormat(key, draft[key], (v) => set(key, v))} />
+      <Before value={prev !== null && prev !== undefined ? `${key === 'height' ? formatHeight(prev) : num(prev)}${unit}` : null} />
     </div>
   );
   return (
@@ -309,14 +326,15 @@ function BasicsStep({ draft, set, previous, errors, bmi }: { draft: Draft; set: 
           {ASSESSMENT_SEXES.map((s) => <option key={s} value={s}>{copy.sex[s]}</option>)}
         </Select>
         {field(f.weight, 'weight', previous?.weightKg, ' kg', 'assessment-weight', errors.weightKg)}
-        {field(f.height, 'height', previous?.heightCm, ' cm', 'assessment-height', errors.heightCm)}
-        {field(f.heartRate, 'heartRate', previous?.restingHeartRate, ' bpm', undefined, errors.restingHeartRate)}
-        {field(f.systolic, 'systolic', previous?.systolic, '', undefined, errors.systolic)}
-        {field(f.diastolic, 'diastolic', previous?.diastolic, '', undefined, errors.diastolic)}
+        {field(f.height, 'height', previous?.heightCm, ' m', 'assessment-height', errors.heightCm)}
+        {field(f.heartRate, 'heartRate', previous?.restingHeartRate, ' bpm', 'assessment-heartRate', errors.restingHeartRate)}
+        {field(f.systolic, 'systolic', previous?.systolic, '', 'assessment-systolic', errors.systolic)}
+        {field(f.diastolic, 'diastolic', previous?.diastolic, '', 'assessment-diastolic', errors.diastolic)}
         <div className="flex items-end">
           {bmi !== null && <span className="rounded-full bg-[var(--shapeiro-field)] px-3 py-1.5 text-[13px] font-medium tabular-nums text-[var(--shapeiro-ink)]" data-testid="wizard-bmi">{fillTemplate(w.bmiLive, { value: num(bmi) })}</span>}
         </div>
       </div>
+      <p className="text-[12px] text-[var(--shapeiro-ink-muted)]" data-testid="pressure-how">{f.pressureHow}</p>
       {vitals.map((a) => <AlertLine key={a.code} tone={a.tone} text={w.vital[a.code]} testId={`vital-${a.code}`} />)}
     </InnerCard>
   );
@@ -327,7 +345,8 @@ type Composition = ReturnType<typeof bodyComposition> | null;
 function FatStep({ draft, set, previous, age, composition, goal }: {
   draft: Draft; set: SetDraft; previous: Assessment | null; age: number | null; composition: Composition; goal: WorkoutGoal | null;
 }) {
-  const folds = draft.protocol === 'POLLOCK_3' || draft.protocol === 'POLLOCK_7' ? PROTOCOL_SKINFOLDS[draft.protocol][draft.sex] : [];
+  const folds = skinfoldSites(draft.protocol, draft.sex);
+  const usesAge = draft.protocol === 'POLLOCK_3' || draft.protocol === 'POLLOCK_7';
   const sameProtocol = !previous || previous.protocol === draft.protocol;
   return (
     <InnerCard className="flex flex-col gap-4" data-testid="wizard-gordura">
@@ -338,10 +357,25 @@ function FatStep({ draft, set, previous, age, composition, goal }: {
             {BODY_FAT_PROTOCOLS.map((p) => <option key={p} value={p}>{copy.protocol[p]}</option>)}
           </Select>
           {previous && !sameProtocol && previous.protocol !== 'NONE' && <AlertLine tone="info" text={fillTemplate(w.sameProtocol, { protocol: copy.protocol[previous.protocol] })} />}
-          {draft.protocol === 'NONE' && <p className="text-[12px] text-[var(--shapeiro-ink-muted)]">{w.noProtocolHint}</p>}
+          {draft.protocol === 'NONE'
+            ? <p className="text-[12px] text-[var(--shapeiro-ink-muted)]">{w.noProtocolHint}</p>
+            : <p className="text-[12px] text-[var(--shapeiro-ink-muted)]" data-testid="protocol-hint">{copy.protocolHint[draft.protocol]}</p>}
+          {draft.protocol === 'NAVY' && (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {NAVY_SITES[draft.sex].map((site) => (
+                <div key={site} className="flex flex-col gap-1">
+                  <Input label={`${copy.site[site]} (cm)`} inputMode="decimal" value={draft.measurements[site] ?? ''} data-testid={`navy-${site}`}
+                    onChange={(e) => set('measurements', { ...draft.measurements, [site]: e.target.value })}
+                    onBlur={blurFormat(site, draft.measurements[site], (v) => set('measurements', { ...draft.measurements, [site]: v }))} />
+                  <Before value={previous?.measurements[site] !== undefined ? `${num(previous.measurements[site]!)} cm` : null} />
+                </div>
+              ))}
+            </div>
+          )}
           {draft.protocol === 'BIOIMPEDANCE' && (
             <div className="flex flex-col gap-1">
-              <Input label={f.bodyFat} inputMode="decimal" value={draft.bodyFat} onChange={(e) => set('bodyFat', e.target.value)} />
+              <Input label={f.bodyFat} inputMode="decimal" value={draft.bodyFat} onChange={(e) => set('bodyFat', e.target.value)} data-testid="assessment-bodyfat"
+                onBlur={blurFormat('bodyFat', draft.bodyFat, (v) => set('bodyFat', v))} />
               <Before value={previous?.bodyFatPercentInput != null ? `${num(previous.bodyFatPercentInput)}%` : null} />
             </div>
           )}
@@ -349,12 +383,13 @@ function FatStep({ draft, set, previous, age, composition, goal }: {
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 text-[13px] font-medium text-[var(--shapeiro-ink-soft)]">{f.skinfoldsTitle}</legend>
               <p className="text-[12px] text-[var(--shapeiro-ink-muted)]">{w.foldsHint}</p>
-              {age === null && <p className="text-[12px] text-[var(--shapeiro-accent)]">{f.needsAge}</p>}
+              {usesAge && age === null && <p className="text-[12px] text-[var(--shapeiro-accent)]">{f.needsAge}</p>}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {SKINFOLD_SITES.filter((s) => folds.includes(s)).map((site) => (
                   <div key={site} className="flex flex-col gap-1">
                     <Input label={copy.skinfold[site]} inputMode="decimal" value={draft.skinfolds[site] ?? ''}
-                      onChange={(e) => set('skinfolds', { ...draft.skinfolds, [site]: e.target.value })} data-testid={`skinfold-${site}`} />
+                      onChange={(e) => set('skinfolds', { ...draft.skinfolds, [site]: e.target.value })} data-testid={`skinfold-${site}`}
+                      onBlur={blurFormat('skinfold', draft.skinfolds[site], (v) => set('skinfolds', { ...draft.skinfolds, [site]: v }))} />
                     <Before value={previous?.skinfolds[site] !== undefined && sameProtocol ? `${num(previous.skinfolds[site]!)} mm` : null} />
                   </div>
                 ))}
@@ -396,8 +431,8 @@ function ResultCard({ composition, previous, goal }: { composition: Composition;
 
 const MEASURE_ORDER: BodyRegion[] = [...BODY_REGIONS];
 
-function MeasuresStep({ draft, set, previous, goal }: { draft: Draft; set: SetDraft; previous: Assessment | null; goal: WorkoutGoal | null }) {
-  const [selected, setSelected] = useState<BodyRegion | null>(null);
+function MeasuresStep({ draft, set, previous, goal, site }: { draft: Draft; set: SetDraft; previous: Assessment | null; goal: WorkoutGoal | null; site?: BodySite }) {
+  const [selected, setSelected] = useState<BodyRegion | null>(site ? SITE_REGION[site] : null);
   const [view, setView] = useState<MannequinView>('front');
   const [noWebgl, setNoWebgl] = useState(false);
   const onUnavailable = useCallback(() => setNoWebgl(true), []);
@@ -453,7 +488,8 @@ function MeasuresStep({ draft, set, previous, goal }: { draft: Draft; set: SetDr
                   return (
                     <div key={site} className="flex flex-col gap-1">
                       <Input ref={(el: HTMLInputElement | null) => { refs.current[site] = el; }} label={copy.site[site]} inputMode="decimal" value={draft.measurements[site] ?? ''}
-                        onChange={(e) => set('measurements', { ...draft.measurements, [site]: e.target.value })} data-testid={`measure-${site}`} />
+                        onChange={(e) => set('measurements', { ...draft.measurements, [site]: e.target.value })} data-testid={`measure-${site}`}
+                        onBlur={blurFormat(site, draft.measurements[site], (v) => set('measurements', { ...draft.measurements, [site]: v }))} />
                       <span className="flex items-center justify-between gap-2 text-[11px]">
                         <Before value={before !== undefined ? `${num(before)} cm` : null} />
                         {typeof now === 'number' && before !== undefined && <Delta value={now - before} unit="cm" tone={evolutionTone(site, now - before, goal)} />}
@@ -470,8 +506,8 @@ function MeasuresStep({ draft, set, previous, goal }: { draft: Draft; set: SetDr
   );
 }
 
-function ReviewStep({ draft, set, input, previous, composition, goal }: {
-  draft: Draft; set: SetDraft; input: SaveAssessmentInput; previous: Assessment | null; composition: Composition; goal: WorkoutGoal | null;
+function ReviewStep({ draft, set, input, previous, composition, goal, onFix }: {
+  draft: Draft; set: SetDraft; input: SaveAssessmentInput; previous: Assessment | null; composition: Composition; goal: WorkoutGoal | null; onFix: (fix: Fix) => void;
 }) {
   const vitals = vitalSignsAlerts({ systolic: input.systolic ?? null, diastolic: input.diastolic ?? null, restingHeartRate: input.restingHeartRate ?? null, parq: draft.parq });
   const consistency = assessmentConsistency(
@@ -480,7 +516,8 @@ function ReviewStep({ draft, set, input, previous, composition, goal }: {
     previous ? { assessedOn: previous.assessedOn, weightKg: previous.weightKg, heightCm: previous.heightCm, protocol: previous.protocol,
       bodyFatPercent: previous.composition.bodyFatPercent, measurements: previous.measurements } : null,
   );
-  const siteName = (site?: BodySite) => (site ? (site.endsWith('_RIGHT') ? copy.region[SITE_REGION[site]].replace(/ direit[oa]$/, '') : copy.site[site]) : '');
+  // no aviso de diferença entre os lados o nome vai sem o "(D)"; nos outros, o lado importa
+  const siteName = (code: string, site?: BodySite) => (site ? (code === 'SIDE_GAP' ? copy.site[site].replace(/ \([DE]\)$/, '') : copy.site[site]) : '');
   const changes = previous ? (Object.entries(input.measurements ?? {}) as Array<[BodySite, number]>)
     .filter(([site]) => previous.measurements[site] !== undefined)
     .map(([site, v]) => ({ site, delta: v - previous.measurements[site]! }))
@@ -517,10 +554,10 @@ function ReviewStep({ draft, set, input, previous, composition, goal }: {
           <p className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--shapeiro-positive)]"><CheckIcon size={14} /> {w.checksNone}</p>
         ) : (
           <>
-            {vitals.map((a) => <AlertLine key={a.code} tone={a.tone} text={w.vital[a.code]} testId={`vital-${a.code}`} />)}
+            {vitals.map((a) => <AlertLine key={a.code} tone={a.tone} text={w.vital[a.code]} testId={`vital-${a.code}`} onFix={() => onFix(vitalFix(a.code, draft.parq))} />)}
             {consistency.map((a, i) => (
               <AlertLine key={`${a.code}-${a.site ?? i}`} tone={a.tone} testId={`check-${a.code}`}
-                text={fillTemplate(w.consistency[a.code], { value: a.value !== undefined ? `${a.value > 0 ? '+' : ''}${num(a.value)}` : '', days: a.days ?? 0, site: siteName(a.site) })} />
+                text={fillTemplate(w.consistency[a.code], { value: a.value !== undefined ? `${a.value > 0 ? '+' : ''}${num(a.value)}` : '', days: a.days ?? 0, site: siteName(a.code, a.site) })} onFix={() => onFix(consistencyFix(a))} />
             ))}
           </>
         )}
@@ -601,11 +638,21 @@ function PhotoBox({ url, caption }: { url?: string; caption: string }) {
   );
 }
 
-function AlertLine({ tone, text, testId }: { tone: CheckTone; text: string; testId?: string }) {
-  return (
-    <p className={`flex items-start gap-2 rounded-[12px] px-3 py-2 text-[13px] font-medium ${TONE[tone]}`} role="status" data-testid={testId}>
+function AlertLine({ tone, text, testId, onFix }: { tone: CheckTone; text: string; testId?: string; onFix?: () => void }) {
+  const line = (
+    <p className={`flex min-w-0 flex-1 items-start gap-2 px-3 py-2 text-[13px] font-medium ${onFix ? '' : `rounded-[12px] ${TONE[tone]}`}`} role="status" data-testid={testId}>
       <AlertCircleIcon size={15} className="mt-0.5 shrink-0" /> {text}
     </p>
+  );
+  if (!onFix) return line;
+  return (
+    <div className={`flex items-center gap-2 rounded-[12px] pr-2 ${TONE[tone]}`}>
+      {line}
+      <button type="button" onClick={onFix} aria-label={`${w.fix}: ${text}`} data-testid={`fix-${testId}`}
+        className="h-8 shrink-0 rounded-full border border-current px-3 text-[12px] font-semibold transition-colors hover:bg-[var(--shapeiro-card)] [@media(pointer:coarse)]:h-[44px]">
+        {w.fix}
+      </button>
+    </div>
   );
 }
 

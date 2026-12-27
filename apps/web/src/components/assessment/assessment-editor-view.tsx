@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ASSESSMENT_PHOTO_MAX_BYTES, ASSESSMENT_PHOTO_TYPES, ASSESSMENT_SEXES, BODY_FAT_PROTOCOLS, PERMISSIONS, PHOTO_POSES,
-  PROTOCOL_SKINFOLDS, SKINFOLD_SITES, ageOnDate, bodyComposition,
+  SKINFOLD_SITES, ageOnDate, bodyComposition, skinfoldSites,
 } from '@shapeiro/contracts';
 import type {
   Assessment, AssessmentSex, BodyFatProtocol, BodySite, PhotoPose,
@@ -26,6 +26,7 @@ import { FormAlert } from '../admin/form-alert';
 import { AdminAccessDenied, AdminErrorState, AdminLoadingState } from '../admin/page-states';
 import { useSession } from '../session-provider';
 import { type Draft, toDraft, toInput } from './assessment-draft';
+import { blurFormat } from './assessment-mask';
 
 const copy = ptBR.ops.assessments;
 const f = copy.form;
@@ -100,7 +101,7 @@ export function AssessmentEditorView({ assessmentId, memberId: memberParam }: { 
   const backHref = `/admin/alunos/${memberId}?aba=corpo`;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => (d ? { ...d, [key]: value } : d));
   const readOnly = !canWrite;
-  const folds = draft.protocol === 'POLLOCK_3' || draft.protocol === 'POLLOCK_7' ? PROTOCOL_SKINFOLDS[draft.protocol][draft.sex] : [];
+  const folds = skinfoldSites(draft.protocol, draft.sex);
 
   async function save() {
     const input = toInput(draft!);
@@ -139,9 +140,9 @@ export function AssessmentEditorView({ assessmentId, memberId: memberParam }: { 
     }
   }
 
-  const numberInput = (label: string, value: string, onChange: (v: string) => void, opts: { error?: string; testId?: string; mode?: 'decimal' | 'numeric' } = {}) => (
+  const numberInput = (label: string, value: string, onChange: (v: string) => void, opts: { error?: string; testId?: string; mode?: 'decimal' | 'numeric'; onBlur?: () => void } = {}) => (
     <Input label={label} inputMode={opts.mode ?? 'decimal'} value={value} error={opts.error} onChange={(e) => onChange(e.target.value)}
-      data-testid={opts.testId} />
+      onBlur={opts.onBlur} data-testid={opts.testId} />
   );
 
   return (
@@ -190,12 +191,13 @@ export function AssessmentEditorView({ assessmentId, memberId: memberParam }: { 
               <Select label={f.sex} hint={f.sexHint} value={draft.sex} onChange={(e) => set('sex', e.target.value as AssessmentSex)}>
                 {ASSESSMENT_SEXES.map((s) => <option key={s} value={s}>{copy.sex[s]}</option>)}
               </Select>
-              {numberInput(f.weight, draft.weight, (v) => set('weight', v), { error: errors.weightKg, testId: 'assessment-weight' })}
-              {numberInput(f.height, draft.height, (v) => set('height', v), { error: errors.heightCm, testId: 'assessment-height' })}
+              {numberInput(f.weight, draft.weight, (v) => set('weight', v), { error: errors.weightKg, testId: 'assessment-weight', onBlur: blurFormat('weight', draft.weight, (v) => set('weight', v)) })}
+              {numberInput(f.height, draft.height, (v) => set('height', v), { error: errors.heightCm, testId: 'assessment-height', onBlur: blurFormat('height', draft.height, (v) => set('height', v)) })}
               {numberInput(f.heartRate, draft.heartRate, (v) => set('heartRate', v), { error: errors.restingHeartRate, mode: 'numeric' })}
-              {numberInput(f.systolic, draft.systolic, (v) => set('systolic', v), { error: errors.systolic, mode: 'numeric' })}
-              {numberInput(f.diastolic, draft.diastolic, (v) => set('diastolic', v), { error: errors.diastolic, mode: 'numeric' })}
+              {numberInput(f.systolic, draft.systolic, (v) => set('systolic', v), { error: errors.systolic, mode: 'numeric', onBlur: blurFormat('systolic', draft.systolic, (v) => set('systolic', v)) })}
+              {numberInput(f.diastolic, draft.diastolic, (v) => set('diastolic', v), { error: errors.diastolic, mode: 'numeric', onBlur: blurFormat('diastolic', draft.diastolic, (v) => set('diastolic', v)) })}
             </div>
+            <p className="text-[12px] text-[var(--shapeiro-ink-muted)]">{f.pressureHow}</p>
           </InnerCard>
 
           <InnerCard className="flex flex-col gap-3">
@@ -248,15 +250,17 @@ export function AssessmentEditorView({ assessmentId, memberId: memberParam }: { 
                 <Select label={f.protocol} value={draft.protocol} onChange={(e) => set('protocol', e.target.value as BodyFatProtocol)} data-testid="assessment-protocol">
                   {BODY_FAT_PROTOCOLS.map((p) => <option key={p} value={p}>{copy.protocol[p]}</option>)}
                 </Select>
-                {draft.protocol === 'BIOIMPEDANCE' && numberInput(f.bodyFat, draft.bodyFat, (v) => set('bodyFat', v), { error: errors.bodyFatPercentInput })}
+                {draft.protocol !== 'NONE' && <p className="text-[12px] text-[var(--shapeiro-ink-muted)]">{copy.protocolHint[draft.protocol]}</p>}
+                {draft.protocol === 'BIOIMPEDANCE' && numberInput(f.bodyFat, draft.bodyFat, (v) => set('bodyFat', v), { error: errors.bodyFatPercentInput, onBlur: blurFormat('bodyFat', draft.bodyFat, (v) => set('bodyFat', v)) })}
                 {folds.length > 0 && (
                   <fieldset className="flex flex-col gap-2">
                     <legend className="mb-2 text-[13px] font-medium text-[var(--shapeiro-ink-soft)]">{f.skinfoldsTitle}</legend>
-                    {age === null && <p className="text-[12px] text-[var(--shapeiro-accent)]">{f.needsAge}</p>}
+                    {(draft.protocol === 'POLLOCK_3' || draft.protocol === 'POLLOCK_7') && age === null && <p className="text-[12px] text-[var(--shapeiro-accent)]">{f.needsAge}</p>}
                     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                       {SKINFOLD_SITES.filter((s) => folds.includes(s)).map((site) => (
                         <Input key={site} label={copy.skinfold[site]} inputMode="decimal" value={draft.skinfolds[site] ?? ''}
-                          onChange={(e) => set('skinfolds', { ...draft.skinfolds, [site]: e.target.value })} data-testid={`skinfold-${site}`} />
+                          onChange={(e) => set('skinfolds', { ...draft.skinfolds, [site]: e.target.value })} data-testid={`skinfold-${site}`}
+                          onBlur={blurFormat('skinfold', draft.skinfolds[site], (v) => set('skinfolds', { ...draft.skinfolds, [site]: v }))} />
                       ))}
                     </div>
                     {errors.skinfolds && <p role="alert" className="text-[12px] text-[var(--shapeiro-accent)]">{errors.skinfolds}</p>}
@@ -293,7 +297,8 @@ export function AssessmentEditorView({ assessmentId, memberId: memberParam }: { 
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                     {group.single.map((site) => (
                       <Input key={site} label={copy.site[site]} inputMode="decimal" value={draft.measurements[site] ?? ''}
-                        onChange={(e) => set('measurements', { ...draft.measurements, [site]: e.target.value })} data-testid={`measure-${site}`} />
+                        onChange={(e) => set('measurements', { ...draft.measurements, [site]: e.target.value })} data-testid={`measure-${site}`}
+                          onBlur={blurFormat(site, draft.measurements[site], (v) => set('measurements', { ...draft.measurements, [site]: v }))} />
                     ))}
                   </div>
                 )}
@@ -302,9 +307,11 @@ export function AssessmentEditorView({ assessmentId, memberId: memberParam }: { 
                     {group.pairs.map(([label, right, left]) => (
                       <div key={right} className="grid grid-cols-2 gap-2">
                         <Input label={`${label} — ${copy.right}`} inputMode="decimal" value={draft.measurements[right] ?? ''}
-                          onChange={(e) => set('measurements', { ...draft.measurements, [right]: e.target.value })} data-testid={`measure-${right}`} />
+                          onChange={(e) => set('measurements', { ...draft.measurements, [right]: e.target.value })} data-testid={`measure-${right}`}
+                          onBlur={blurFormat(right, draft.measurements[right], (v) => set('measurements', { ...draft.measurements, [right]: v }))} />
                         <Input label={`${label} — ${copy.left}`} inputMode="decimal" value={draft.measurements[left] ?? ''}
-                          onChange={(e) => set('measurements', { ...draft.measurements, [left]: e.target.value })} data-testid={`measure-${left}`} />
+                          onChange={(e) => set('measurements', { ...draft.measurements, [left]: e.target.value })} data-testid={`measure-${left}`}
+                          onBlur={blurFormat(left, draft.measurements[left], (v) => set('measurements', { ...draft.measurements, [left]: v }))} />
                       </div>
                     ))}
                   </div>

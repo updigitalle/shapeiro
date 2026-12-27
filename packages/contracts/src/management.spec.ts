@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AuditLogListResponseSchema, AuditLogSchema, AuditQuerySchema,
+  AcceptInviteSchema, AuditLogListResponseSchema, AuditLogSchema, AuditQuerySchema,
   CreateRoleBodySchema, CreateRoleSchema, CreateUserBodySchema, CreateUserSchema,
   PERMISSIONS, UnitListResponseSchema, UpdateRoleBodySchema, UpdateRoleSchema,
   UpdateUserBodySchema, UpdateUserSchema, UserListResponseSchema, UserSchema,
@@ -9,7 +9,7 @@ import {
 const NOW = '2026-12-12T10:00:00.000Z';
 // Exemplos de contrato; nenhuma credencial ou registro real é usado nos testes.
 const createUser = {
-  email: 'ADMIN@example.com', password: 'example-password', fullName: 'Pessoa Exemplo', roleId: 'role-1',
+  email: 'ADMIN@example.com', fullName: 'Pessoa Exemplo', roleId: 'role-1',
 };
 const user = {
   id: 'user-1', organizationId: 'org-1', email: 'admin@example.com', fullName: 'Pessoa Exemplo',
@@ -46,33 +46,49 @@ describe('Gestão — usuários internos', () => {
       .toHaveLength(100); // O controller exige somente min(1) para estas referências.
   });
 
+  it('criação não recebe senha nem status: a pessoa entra pelo convite por link', () => {
+    expect(CreateUserSchema.parse({ ...createUser, password: 'example-password', status: 'ACTIVE' }))
+      .toEqual(CreateUserSchema.parse(createUser));
+    for (const password of ['p'.repeat(8), 'p'.repeat(128)]) {
+      expect(AcceptInviteSchema.parse({ password })).toEqual({ password });
+    }
+    for (const body of [{}, { password: 'short' }, { password: 'p'.repeat(129) }, { password: 'example-password', roleId: 'role-1' }]) {
+      expect(AcceptInviteSchema.safeParse(body).success).toBe(false);
+    }
+  });
+
   it('mantém PATCH parcial, sem aplicar defaults ou apagar acesso omitido', () => {
     expect(UpdateUserSchema.parse({})).toEqual({});
     expect(UpdateUserSchema.parse({ fullName: 'Nome Alterado' })).toEqual({ fullName: 'Nome Alterado' });
     const update = { displayName: null, phone: null, avatarUrl: null, allUnitsAccess: false, unitIds: [] };
     expect(UpdateUserSchema.parse(update)).toEqual(update);
-    expect(UpdateUserSchema.parse({ password: 'example-new-password' })).toEqual({ password: 'example-new-password' });
+    // E-mail e senha são da conta: só a própria pessoa mexe neles.
+    expect(UpdateUserSchema.parse({ email: 'other@example.com', password: 'example-new-password' })).toEqual({});
     expect(CreateUserSchema).toBe(CreateUserBodySchema);
     expect(UpdateUserSchema).toBe(UpdateUserBodySchema);
   });
 
   it.each([
-    { email: 'invalid' }, { password: 'short' }, { password: 'p'.repeat(129) },
     { fullName: 'A' }, { fullName: 'n'.repeat(161) }, { displayName: 'n'.repeat(101) },
     { phone: '1'.repeat(33) }, { locale: 'p' }, { locale: 'p'.repeat(17) },
-    { roleId: '' }, { unitIds: [''] }, { status: 'DELETED' }, { allUnitsAccess: 'true' },
+    { roleId: '' }, { unitIds: [''] }, { allUnitsAccess: 'true' },
     { avatarUrl: 'javascript:alert(1)' }, { avatarUrl: 'data:image/png;base64,example' },
   ])('rejeita campos inválidos em POST e PATCH: %j', (invalid) => {
     expect(CreateUserSchema.safeParse({ ...createUser, ...invalid }).success).toBe(false);
     expect(UpdateUserSchema.safeParse(invalid).success).toBe(false);
   });
 
+  it('rejeita e-mail inválido no POST e status inexistente no PATCH', () => {
+    expect(CreateUserSchema.safeParse({ ...createUser, email: 'invalid' }).success).toBe(false);
+    expect(UpdateUserSchema.safeParse({ status: 'DELETED' }).success).toBe(false);
+  });
+
   it('aceita limites, status existentes, URLs seguras e duplicatas para validação pelo serviço', () => {
-    const fields = { password: 'p'.repeat(128), fullName: 'n'.repeat(160), displayName: 'n'.repeat(100),
+    const fields = { fullName: 'n'.repeat(160), displayName: 'n'.repeat(100),
       phone: '1'.repeat(32), locale: 'p'.repeat(16), unitIds: ['unit-1', 'unit-1'] };
     expect(CreateUserSchema.parse({ ...createUser, ...fields })).toMatchObject(fields);
     for (const status of ['ACTIVE', 'INVITED', 'SUSPENDED', 'INACTIVE']) {
-      expect(CreateUserSchema.parse({ ...createUser, status }).status).toBe(status);
+      expect(UpdateUserSchema.parse({ status })).toEqual({ status });
     }
     for (const avatarUrl of ['/uploads/avatar.png', 'https://cdn.example.com/avatar.png', null]) {
       expect(CreateUserSchema.parse({ ...createUser, avatarUrl }).avatarUrl).toBe(avatarUrl);
